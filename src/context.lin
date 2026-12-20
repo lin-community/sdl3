@@ -36,7 +36,8 @@ pub fun InitWithLibrary(libPath: String, flags: SDL_InitFlags) -> Context ! SdlE
 	.Ok(Context{ state: box ContextState{ api: api; flags: flags; active: true } })
 }
 
-/// Shuts down all initialized SDL3 subsystems if the library has been loaded.
+/// Explicitly shuts down all initialized SDL3 subsystems globally if the library has been loaded.
+/// Prefer `Context.Quit()` / `defer ctx.Quit()` so other live contexts are unaffected.
 pub fun Quit() {
 	match LoadApi("") {
 		.Ok(api) => api.SDL_Quit()
@@ -110,10 +111,13 @@ pub fun DelayNS(ns: U64) -> Unit ! SdlError {
 }
 
 def Context {
-	/// Shuts down SDL3 subsystems (idempotent; safe to call from `defer`).
+	/// Shuts down only the SDL3 subsystems initialized by this context (idempotent; safe from `defer`).
+	///
+	/// Uses `SDL_QuitSubSystem(flags)` instead of global `SDL_Quit()` so other live
+	/// `Context` instances are not torn down.
 	pub fun Quit(self) {
 		if self.state.active {
-			self.state.api.SDL_Quit()
+			self.state.api.SDL_QuitSubSystem(self.state.flags)
 			self.state.active = false
 		}
 	}

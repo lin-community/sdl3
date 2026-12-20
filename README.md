@@ -8,6 +8,8 @@ Raw bindings (`src/raw.lin`) are generated directly from `headers/sdl3.h` using 
 
 - **Dynamic Loading (`std.ffi`)**: Loads `SDL3` at runtime with cross-platform candidate resolution (`SDL3.dll` / `libSDL3.so.0` / `libSDL3.so` / `libSDL3.0.dylib` / `libSDL3.dylib`) and `LIN_SDL3_LIB` environment variable override.
 - **Idiomatic `defer` Resource Management**: `Context`, `Window`, `Renderer`, `Texture`, and `AudioStream` all provide idempotent `Destroy()`/`Close()`/`Quit()` methods designed for Lin's `defer`.
+- **Per-Context Shutdown**: `Context.Quit()` calls `SDL_QuitSubSystem(flags)` rather than global `SDL_Quit()`, so tearing down one context does not destroy subsystems initialized by other live contexts. Top-level `sdl3.Quit()` remains the explicit global shutdown.
+- **Zero-Allocation Event Polling**: `ZeroEvent()` / `PollEvent()` initialize the 128-byte `SDL_Event` on the stack; `AudioStream.PutData` passes pinned list storage directly to SDL without an intermediate copy.
 - **Safe `Event` Union Wrapper**: Wraps the 128-byte `@ReprC @Union SDL_Event` with safe accessors (`Type()`, `Timestamp()`, `IsQuit()`, `IsKeyDown()`, `AsKey()`, `AsWindow()`, `AsMouseMotion()`, `AsMouseButton()`, `AsMouseWheel()`).
 - **Version & Value Helpers**: `Version` (`DecodeVersion` / `EncodeVersion` / `ToString` / `AtLeast`), `ColorRgba` / `ColorRgb` / color presets, `Rect`, `Point`, `AudioSpec`, and structured `SdlError`.
 
