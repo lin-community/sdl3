@@ -1,0 +1,298 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+@Test
+fun TestConstantsAndEnums(t: ^testing.Test) {
+	// Init subsystem flags
+	t.Equal(SDL_INIT_AUDIO, 0x00000010)
+	t.Equal(SDL_INIT_VIDEO, 0x00000020)
+	t.Equal(SDL_INIT_JOYSTICK, 0x00000200)
+	t.Equal(SDL_INIT_HAPTIC, 0x00001000)
+	t.Equal(SDL_INIT_GAMEPAD, 0x00002000)
+	t.Equal(SDL_INIT_EVENTS, 0x00004000)
+
+	// Window flags (U64 matching SDL_WindowFlags)
+	t.Equal(SDL_WINDOW_FULLSCREEN, 0x1 as U64)
+	t.Equal(SDL_WINDOW_HIDDEN, 0x8 as U64)
+	t.Equal(SDL_WINDOW_RESIZABLE, 0x20 as U64)
+	t.Equal(SDL_WINDOW_HIGH_PIXEL_DENSITY, 0x2000 as U64)
+	t.Equal(SDL_WINDOW_VULKAN, 0x10000000 as U64)
+	t.Equal(SDL_WINDOW_METAL, 0x20000000 as U64)
+
+	// Event types
+	t.Equal(SDL_EVENT_QUIT, 0x100)
+	t.Equal(SDL_EVENT_WINDOW_RESIZED, 0x206)
+	t.Equal(SDL_EVENT_KEY_DOWN, 0x300)
+	t.Equal(SDL_EVENT_KEY_UP, 0x301)
+	t.Equal(SDL_EVENT_MOUSE_MOTION, 0x400)
+	t.Equal(SDL_EVENT_MOUSE_BUTTON_DOWN, 0x401)
+	t.Equal(SDL_EVENT_MOUSE_BUTTON_UP, 0x402)
+	t.Equal(SDL_EVENT_MOUSE_WHEEL, 0x403)
+	t.Equal(SDL_EVENT_USER, 0x8000)
+	t.Equal(SDL_EVENT_LAST, 0xFFFF)
+
+	// Audio formats & default devices
+	t.Equal(SDL_AUDIO_UNKNOWN, 0x0000)
+	t.Equal(SDL_AUDIO_U8, 0x0008)
+	t.Equal(SDL_AUDIO_S16LE, 0x8010)
+	t.Equal(SDL_AUDIO_S32LE, 0x8020)
+	t.Equal(SDL_AUDIO_F32LE, 0x8120)
+	t.Equal(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, 0xFFFFFFFF)
+	t.Equal(SDL_AUDIO_DEVICE_DEFAULT_RECORDING, 0xFFFFFFFE)
+
+	// Symbolic event names
+	t.Equal(EventTypeName(SDL_EVENT_QUIT as U32), "SDL_EVENT_QUIT")
+	t.Equal(EventTypeName(SDL_EVENT_KEY_DOWN as U32), "SDL_EVENT_KEY_DOWN")
+	t.Equal(EventTypeName(SDL_EVENT_WINDOW_RESIZED as U32), "SDL_EVENT_WINDOW_RESIZED")
+	t.Equal(EventTypeName(0x9999 as U32), "SDL_EVENT_UNKNOWN")
+}
+
+@Test
+fun TestStructAbiSizesAndLayouts(t: ^testing.Test) {
+	// 128-byte SDL_Event union ABI contract
+	t.Equal(SizeOf[SDL_Event](), 128)
+	t.Equal(AlignOf[SDL_Event](), 8)
+
+	// Event structs
+	t.Equal(SizeOf[SDL_CommonEvent](), 16)
+	t.Equal(OffsetOf[SDL_CommonEvent]("type_"), 0)
+	t.Equal(OffsetOf[SDL_CommonEvent]("reserved"), 4)
+	t.Equal(OffsetOf[SDL_CommonEvent]("timestamp"), 8)
+
+	t.Equal(SizeOf[SDL_WindowEvent](), 32)
+	t.Equal(OffsetOf[SDL_WindowEvent]("windowID"), 16)
+	t.Equal(OffsetOf[SDL_WindowEvent]("data1"), 20)
+	t.Equal(OffsetOf[SDL_WindowEvent]("data2"), 24)
+
+	t.Equal(SizeOf[SDL_KeyboardEvent](), 40)
+	t.Equal(OffsetOf[SDL_KeyboardEvent]("windowID"), 16)
+	t.Equal(OffsetOf[SDL_KeyboardEvent]("which"), 20)
+	t.Equal(OffsetOf[SDL_KeyboardEvent]("scancode"), 24)
+	t.Equal(OffsetOf[SDL_KeyboardEvent]("key"), 28)
+	t.Equal(OffsetOf[SDL_KeyboardEvent]("mod"), 32)
+	t.Equal(OffsetOf[SDL_KeyboardEvent]("raw"), 34)
+	t.Equal(OffsetOf[SDL_KeyboardEvent]("down"), 36)
+	t.Equal(OffsetOf[SDL_KeyboardEvent]("repeat"), 37)
+
+	t.Equal(SizeOf[SDL_MouseMotionEvent](), 48)
+	t.Equal(OffsetOf[SDL_MouseMotionEvent]("state"), 24)
+	t.Equal(OffsetOf[SDL_MouseMotionEvent]("x"), 28)
+	t.Equal(OffsetOf[SDL_MouseMotionEvent]("y"), 32)
+	t.Equal(OffsetOf[SDL_MouseMotionEvent]("xrel"), 36)
+	t.Equal(OffsetOf[SDL_MouseMotionEvent]("yrel"), 40)
+
+	t.Equal(SizeOf[SDL_MouseButtonEvent](), 40)
+	t.Equal(OffsetOf[SDL_MouseButtonEvent]("button"), 24)
+	t.Equal(OffsetOf[SDL_MouseButtonEvent]("down"), 25)
+	t.Equal(OffsetOf[SDL_MouseButtonEvent]("clicks"), 26)
+	t.Equal(OffsetOf[SDL_MouseButtonEvent]("x"), 28)
+	t.Equal(OffsetOf[SDL_MouseButtonEvent]("y"), 32)
+
+	t.Equal(SizeOf[SDL_MouseWheelEvent](), 56)
+	t.Equal(OffsetOf[SDL_MouseWheelEvent]("x"), 24)
+	t.Equal(OffsetOf[SDL_MouseWheelEvent]("y"), 28)
+	t.Equal(OffsetOf[SDL_MouseWheelEvent]("direction"), 32)
+	t.Equal(OffsetOf[SDL_MouseWheelEvent]("mouse_x"), 36)
+	t.Equal(OffsetOf[SDL_MouseWheelEvent]("mouse_y"), 40)
+	t.Equal(OffsetOf[SDL_MouseWheelEvent]("integer_x"), 44)
+	t.Equal(OffsetOf[SDL_MouseWheelEvent]("integer_y"), 48)
+
+	t.Equal(SizeOf[SDL_QuitEvent](), 16)
+
+	// 2D renderer & audio structs
+	t.Equal(SizeOf[SDL_FRect](), 16)
+	t.Equal(OffsetOf[SDL_FRect]("x"), 0)
+	t.Equal(OffsetOf[SDL_FRect]("y"), 4)
+	t.Equal(OffsetOf[SDL_FRect]("w"), 8)
+	t.Equal(OffsetOf[SDL_FRect]("h"), 12)
+
+	t.Equal(SizeOf[SDL_FPoint](), 8)
+	t.Equal(SizeOf[SDL_Color](), 4)
+	t.Equal(SizeOf[SDL_AudioSpec](), 12)
+	t.Equal(OffsetOf[SDL_AudioSpec]("format"), 0)
+	t.Equal(OffsetOf[SDL_AudioSpec]("channels"), 4)
+	t.Equal(OffsetOf[SDL_AudioSpec]("freq"), 8)
+}
+
+@Test
+fun TestEventWrapperUnionAccess(t: ^testing.Test) {
+	let empty = Event.Empty()
+	t.Equal(empty.Type(), 0 as U32)
+	t.Equal(empty.Timestamp(), 0 as U64)
+	t.Assert(!empty.IsQuit())
+	t.Assert(!empty.IsKeyDown())
+	t.Assert(!empty.IsWindowEvent())
+
+	// Populate a synthetic SDL_KeyboardEvent inside SDL_Event union.
+	var raw = ZeroEvent()
+	unsafe {
+		raw.key = SDL_KeyboardEvent{
+			type_: SDL_EVENT_KEY_DOWN as U32
+			reserved: 0
+			timestamp: 123456789
+			windowID: 7
+			which: 1
+			scancode: 4
+			key: 97
+			mod: 0
+			raw: 0
+			down: true
+			repeat: false
+		}
+	}
+	let ev = Event.FromRaw(raw)
+	t.Equal(ev.Type(), SDL_EVENT_KEY_DOWN as U32)
+	t.Equal(ev.Timestamp(), 123456789 as U64)
+	t.Assert(ev.IsKeyDown())
+	t.Assert(!ev.IsKeyUp())
+	t.Assert(!ev.IsQuit())
+	let keyEv = ev.AsKey()
+	t.Equal(keyEv.windowID, 7 as U32)
+	t.Equal(keyEv.key, 97 as U32)
+	t.Assert(keyEv.down)
+	t.Assert(!keyEv.repeat)
+
+	// Populate a synthetic window resized event.
+	var winRaw = ZeroEvent()
+	unsafe {
+		winRaw.window = SDL_WindowEvent{
+			type_: SDL_EVENT_WINDOW_RESIZED as U32
+			reserved: 0
+			timestamp: 999
+			windowID: 3
+			data1: 1280
+			data2: 720
+		}
+	}
+	let winEv = Event.FromRaw(winRaw)
+	t.Assert(winEv.IsWindowEvent())
+	t.Equal(winEv.AsWindow().data1, 1280)
+	t.Equal(winEv.AsWindow().data2, 720)
+}
+
+@Test
+fun TestVersionHelpers(t: ^testing.Test) {
+	let v = DecodeVersion(3002004)
+	t.Equal(v.major, 3)
+	t.Equal(v.minor, 2)
+	t.Equal(v.micro, 4)
+	t.Equal(v.Encode(), 3002004)
+	t.Equal(v.ToString(), "3.2.4")
+	t.Assert(v.AtLeast(3, 0, 0))
+	t.Assert(v.AtLeast(3, 2, 4))
+	t.Assert(!v.AtLeast(3, 2, 5))
+	t.Assert(!v.AtLeast(3, 3, 0))
+	t.Assert(v.Equals(Version.New(3, 2, 4)))
+
+	let v0 = DecodeVersion(0)
+	t.Equal(v0.ToString(), "0.0.0")
+	let vNeg = DecodeVersion(-42)
+	t.Equal(vNeg.ToString(), "0.0.0")
+
+	t.Equal(EncodeVersion(3, 1, 10), 3001010)
+	t.Equal(Version.Decode(3001010).ToString(), "3.1.10")
+}
+
+@Test
+fun TestGeometryColorAndAudioHelpers(t: ^testing.Test) {
+	let c = ColorRgba(10, 20, 30, 40)
+	t.Equal(c.r, 10 as U8)
+	t.Equal(c.g, 20 as U8)
+	t.Equal(c.b, 30 as U8)
+	t.Equal(c.a, 40 as U8)
+
+	let opaque = ColorRgb(100, 150, 200)
+	t.Equal(opaque.a, 255 as U8)
+	t.Equal(COLOR_RED.r, 255 as U8)
+	t.Equal(COLOR_RED.g, 0 as U8)
+	t.Equal(COLOR_TRANSPARENT.a, 0 as U8)
+
+	let r = Rect(1.5, 2.5, 100.0, 200.0)
+	t.Equal(r.x, 1.5 as F32)
+	t.Equal(r.w, 100.0 as F32)
+
+	let pt = Point(3.0, 4.0)
+	t.Equal(pt.x, 3.0 as F32)
+	t.Equal(pt.y, 4.0 as F32)
+
+	let spec = AudioSpec(SDL_AUDIO_F32LE, 2, 48000)
+	t.Equal(spec.format, SDL_AUDIO_F32LE)
+	t.Equal(spec.channels, 2)
+	t.Equal(spec.freq, 48000)
+}
+
+@Test
+fun TestErrorHandling(t: ^testing.Test) {
+	t.Equal(ErrorCodeName(ERR_LIBRARY_NOT_FOUND), "ERR_LIBRARY_NOT_FOUND")
+	t.Equal(ErrorCodeName(ERR_SYMBOL_NOT_FOUND), "ERR_SYMBOL_NOT_FOUND")
+	t.Equal(ErrorCodeName(ERR_SDL_CALL_FAILED), "ERR_SDL_CALL_FAILED")
+	t.Equal(ErrorCodeName(ERR_INVALID_HANDLE), "ERR_INVALID_HANDLE")
+	t.Equal(ErrorCodeName(ERR_INVALID_ARGUMENT), "ERR_INVALID_ARGUMENT")
+	t.Equal(ErrorCodeName(ERR_NOT_INITIALIZED), "ERR_NOT_INITIALIZED")
+	t.Equal(ErrorCodeName(999), "ERR_UNKNOWN")
+
+	let loadErr = LoadError.New(ERR_LIBRARY_NOT_FOUND, "missing SDL3")
+	let err = SdlError.FromLoadError(loadErr)
+	t.Assert(err.IsLibraryMissing())
+	t.Assert(!err.IsSymbolMissing())
+	t.Assert(!err.IsInvalidHandle())
+	t.Equal(err.ToString(), "ERR_LIBRARY_NOT_FOUND: missing SDL3")
+
+	let handleErr = SdlError.New(ERR_INVALID_HANDLE, "window destroyed")
+	t.Assert(handleErr.IsInvalidHandle())
+	t.Equal(handleErr.ToString(), "ERR_INVALID_HANDLE: window destroyed")
+}
+
+@Test
+fun TestLibraryPathResolution(t: ^testing.Test) {
+	// Windows candidate ordering with override + env deduplication
+	let win = ResolveLibraryCandidates("C:/custom/SDL3.dll", "C:/env/SDL3.dll", "windows")
+	t.Assert(win.Len() >= 4)
+	t.Equal(win[0], "C:/custom/SDL3.dll")
+	t.Equal(win[1], "C:/env/SDL3.dll")
+	t.Equal(win[2], "SDL3.dll")
+	t.Equal(win[3], "libSDL3.dll")
+
+	// Deduplication when override == env
+	let dedup = ResolveLibraryCandidates("SDL3.dll", "SDL3.dll", "windows")
+	t.Equal(dedup.Len(), 2)
+	t.Equal(dedup[0], "SDL3.dll")
+	t.Equal(dedup[1], "libSDL3.dll")
+
+	// macOS candidates
+	let mac = ResolveLibraryCandidates("", "/custom/libSDL3.dylib", "macos")
+	t.Assert(mac.Len() >= 5)
+	t.Equal(mac[0], "/custom/libSDL3.dylib")
+	t.Equal(mac[1], "libSDL3.0.dylib")
+	t.Equal(mac[2], "libSDL3.dylib")
+
+	// Linux candidates
+	let linux = ResolveLibraryCandidates("", "", "linux")
+	t.Assert(linux.Len() >= 4)
+	t.Equal(linux[0], "libSDL3.so.0")
+	t.Equal(linux[1], "libSDL3.so")
+
+	// Host candidate list should always be non-empty
+	let host = CandidateLibraryPaths("")
+	t.Assert(host.Len() >= 2)
+}
+
+@Test
+fun TestAvailabilityAndMissingLibraryError(t: ^testing.Test) {
+	// IsAvailable() must never panic or crash in headless environments.
+	let avail = IsAvailable()
+	t.Assert(avail || !avail)
+
+	// Explicitly loading a nonexistent library path must fail cleanly with ERR_LIBRARY_NOT_FOUND.
+	match InitWithLibrary("__nonexistent_sdl3_library_for_test__.so", SDL_INIT_EVENTS as U32) {
+		.Ok(ctx) => {
+			ctx.Quit()
+			t.Assert(false)
+		}
+		.Err(err) => {
+			t.Assert(err.IsLibraryMissing())
+			t.Equal(err.code, ERR_LIBRARY_NOT_FOUND)
+		}
+	}
+}

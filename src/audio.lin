@@ -1,0 +1,113 @@
+//! Idiomatic `AudioStream` wrapper for SDL3 audio playback/recording streams.
+
+import std.ffi
+
+struct AudioStreamState {
+	api: ^Api
+	ptr: ?*SDL_AudioStream
+}
+
+/// Managed SDL3 audio stream handle.
+///
+/// Use with `defer stream.Destroy()` for deterministic cleanup.
+pub struct AudioStream {
+	state: ^AudioStreamState
+}
+
+fun NewAudioStreamFromRaw(api: ^Api, ptr: *SDL_AudioStream) -> AudioStream {
+	AudioStream{ state: box AudioStreamState{ api: api; ptr: .Some(ptr) } }
+}
+
+def AudioStream {
+	/// Destroys the underlying `SDL_AudioStream` (idempotent; safe to call from `defer`).
+	pub fun Destroy(self) {
+		if let .Some(p) = self.state.ptr {
+			self.state.api.SDL_DestroyAudioStream(.Some(p))
+			self.state.ptr = .None
+		}
+	}
+
+	/// Alias for `Destroy()`.
+
+	pub fun Close(self) {
+		self.Destroy()
+	}
+
+	/// Returns `true` if the audio stream handle has not been destroyed.
+
+	pub fun IsValid(self) -> Bool {
+		match self.state.ptr {
+			.Some(_) => true
+			.None => false
+		}
+	}
+
+	/// Returns the raw `SDL_AudioStream` pointer, or `.None` if destroyed.
+
+	pub fun RawPtr(self) -> ?*SDL_AudioStream {
+		self.state.ptr
+	}
+
+	/// Queues raw audio bytes into the stream.
+
+	pub fun PutRawData(self, buf: *ffi.CVoid, len: I32) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		if len < 0 {
+			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "audio buffer length cannot be negative"))
+		}
+		if len == 0 { return .Ok(.()) }
+		if !self.state.api.SDL_PutAudioStreamData(.Some(ptr), .Some(buf), len) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_PutAudioStreamData failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Copies `data` into an unmanaged buffer and feeds it to `SDL_PutAudioStreamData`.
+
+	pub fun PutData(self, data: List[U8]) -> Unit ! SdlError {
+		let n = data.Len()
+		if n == 0 { return .Ok(.()) }
+		let raw = unsafe ffi.AllocBytes(n)
+		defer {
+			unsafe ffi.Free(raw)
+		}
+		unsafe {
+			let dst = raw as *U8
+			var i: I64 = 0
+			for i < n {
+				dst[i] = data[i]
+				i += 1
+			}
+		}
+		self.PutRawData(raw, n as I32)
+	}
+
+	/// Resumes playback/recording on the device bound to this audio stream.
+
+	pub fun Resume(self) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		if !self.state.api.SDL_ResumeAudioStreamDevice(.Some(ptr)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_ResumeAudioStreamDevice failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Pauses playback/recording on the device bound to this audio stream.
+
+	pub fun Pause(self) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		if !self.state.api.SDL_PauseAudioStreamDevice(.Some(ptr)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_PauseAudioStreamDevice failed"))
+		}
+		.Ok(.())
+	}
+}

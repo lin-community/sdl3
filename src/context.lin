@@ -1,0 +1,288 @@
+//! High-level SDL3 `Context`, initialization, events, input, and timer entry points.
+
+import std.ffi
+
+struct ContextState {
+	api: ^Api
+	flags: SDL_InitFlags
+	active: Bool
+}
+
+/// Active SDL3 subsystem context.
+///
+/// Designed for Lin's `defer` pattern:
+/// ```lin
+/// let ctx = try sdl3.Init(sdl3.SDL_INIT_VIDEO as U32)
+/// defer ctx.Quit()
+/// ```
+pub struct Context {
+	state: ^ContextState
+}
+
+/// Loads SDL3 (respecting `LIN_SDL3_LIB`) and initializes the requested subsystems.
+pub fun Init(flags: SDL_InitFlags) -> Context ! SdlError {
+	InitWithLibrary("", flags)
+}
+
+/// Loads SDL3 from `libPath` (or default search order when `""`) and initializes `flags`.
+pub fun InitWithLibrary(libPath: String, flags: SDL_InitFlags) -> Context ! SdlError {
+	let api = match LoadApi(libPath) {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	if !api.SDL_Init(flags) {
+		return .Err(SdlError.FromApi(api, "SDL_Init failed"))
+	}
+	.Ok(Context{ state: box ContextState{ api: api; flags: flags; active: true } })
+}
+
+/// Shuts down all initialized SDL3 subsystems if the library has been loaded.
+pub fun Quit() {
+	match LoadApi("") {
+		.Ok(api) => api.SDL_Quit()
+		.Err(_) => {}
+	}
+}
+
+/// Returns the linked SDL3 runtime `Version`.
+pub fun GetVersion() -> Version ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	.Ok(DecodeVersion(api.SDL_GetVersion()))
+}
+
+/// Returns the latest SDL3 error message string.
+pub fun GetError() -> String ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	.Ok(ReadLastErrorMessage(api, ""))
+}
+
+/// Clears the current SDL3 error message.
+pub fun ClearError() -> Bool ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	.Ok(api.SDL_ClearError())
+}
+
+/// Returns milliseconds elapsed since SDL library initialization.
+pub fun GetTicks() -> U64 ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	.Ok(api.SDL_GetTicks())
+}
+
+/// Returns nanoseconds elapsed since SDL library initialization.
+pub fun GetTicksNS() -> U64 ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	.Ok(api.SDL_GetTicksNS())
+}
+
+/// Sleeps for `ms` milliseconds via `SDL_Delay`.
+pub fun Delay(ms: U32) -> Unit ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	api.SDL_Delay(ms)
+	.Ok(.())
+}
+
+/// Sleeps for `ns` nanoseconds via `SDL_DelayNS`.
+pub fun DelayNS(ns: U64) -> Unit ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	api.SDL_DelayNS(ns)
+	.Ok(.())
+}
+
+def Context {
+	/// Shuts down SDL3 subsystems (idempotent; safe to call from `defer`).
+	pub fun Quit(self) {
+		if self.state.active {
+			self.state.api.SDL_Quit()
+			self.state.active = false
+		}
+	}
+
+	/// Alias for `Quit()`.
+
+	pub fun Close(self) {
+		self.Quit()
+	}
+
+	/// Returns `true` if this context has not yet been quit.
+
+	pub fun IsActive(self) -> Bool {
+		self.state.active
+	}
+
+	/// Returns the underlying raw `Api` vtable.
+
+	pub fun RawApi(self) -> ^Api {
+		self.state.api
+	}
+
+	/// Returns the init flags passed when creating this context.
+
+	pub fun Flags(self) -> SDL_InitFlags {
+		self.state.flags
+	}
+
+	/// Returns the linked SDL3 runtime `Version`.
+
+	pub fun Version(self) -> Version {
+		DecodeVersion(self.state.api.SDL_GetVersion())
+	}
+
+	/// Queries which subsystems in `flags` are currently initialized.
+
+	pub fun WasInit(self, flags: SDL_InitFlags) -> SDL_InitFlags {
+		self.state.api.SDL_WasInit(flags)
+	}
+
+	/// Returns the latest SDL3 error message.
+
+	pub fun LastError(self) -> String {
+		ReadLastErrorMessage(self.state.api, "")
+	}
+
+	/// Clears the latest SDL3 error message.
+
+	pub fun ClearError(self) -> Bool {
+		self.state.api.SDL_ClearError()
+	}
+
+	/// Creates a new `Window` with title, dimensions, and `SDL_WindowFlags`.
+
+	pub fun CreateWindow(self, title: String, width: I32, height: I32, flags: SDL_WindowFlags) -> Window ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
+		}
+		if width <= 0 || height <= 0 {
+			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "window dimensions must be positive"))
+		}
+		let ctitle = unsafe ffi.ToCString(title)
+		defer {
+			unsafe ffi.Free(ctitle as *ffi.CVoid)
+		}
+		match self.state.api.SDL_CreateWindow(.Some(ctitle), width, height, flags) {
+			.Some(w) => .Ok(NewWindowFromRaw(self.state.api, w))
+			.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateWindow failed"))
+		}
+	}
+
+	/// Opens an audio device stream with the given `deviceId` (e.g. `SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK as U32`) and `spec`.
+
+	pub fun OpenAudioDeviceStream(self, deviceId: SDL_AudioDeviceID, spec: SDL_AudioSpec) -> AudioStream ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
+		}
+		var s = spec
+		match self.state.api.SDL_OpenAudioDeviceStream(deviceId, .Some(unsafe &s), .None, .None) {
+			.Some(stream) => .Ok(NewAudioStreamFromRaw(self.state.api, stream))
+			.None => .Err(SdlError.FromApi(self.state.api, "SDL_OpenAudioDeviceStream failed"))
+		}
+	}
+
+	/// Polls for currently pending events, returning `.Some(event)` if available.
+
+	pub fun PollEvent(self) -> ?Event {
+		if !self.state.active { return .None }
+		var raw = ZeroEvent()
+		if self.state.api.SDL_PollEvent(.Some(unsafe &raw)) {
+			.Some(Event.FromRaw(raw))
+		} else {
+			.None
+		}
+	}
+
+	/// Waits indefinitely for the next available event.
+
+	pub fun WaitEvent(self) -> Event ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
+		}
+		var raw = ZeroEvent()
+		if !self.state.api.SDL_WaitEvent(.Some(unsafe &raw)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_WaitEvent failed"))
+		}
+		.Ok(Event.FromRaw(raw))
+	}
+
+	/// Waits up to `timeoutMs` milliseconds for the next available event.
+
+	pub fun WaitEventTimeout(self, timeoutMs: I32) -> ?Event {
+		if !self.state.active { return .None }
+		var raw = ZeroEvent()
+		if self.state.api.SDL_WaitEventTimeout(.Some(unsafe &raw), timeoutMs) {
+			.Some(Event.FromRaw(raw))
+		} else {
+			.None
+		}
+	}
+
+	/// Returns the current mouse button bitmask and cursor coordinates.
+
+	pub fun GetMouseState(self) -> MouseState {
+		var x: F32 = 0.0
+		var y: F32 = 0.0
+		let buttons = self.state.api.SDL_GetMouseState(.Some(unsafe &x), .Some(unsafe &y))
+		MouseState{ buttons: buttons; x: x; y: y }
+	}
+
+	/// Returns the current keyboard modifier bitmask (`SDL_Keymod`).
+
+	pub fun GetModState(self) -> SDL_Keymod {
+		self.state.api.SDL_GetModState()
+	}
+
+	/// Returns milliseconds elapsed since SDL initialization.
+
+	pub fun GetTicks(self) -> U64 {
+		self.state.api.SDL_GetTicks()
+	}
+
+	/// Returns nanoseconds elapsed since SDL initialization.
+
+	pub fun GetTicksNS(self) -> U64 {
+		self.state.api.SDL_GetTicksNS()
+	}
+
+	/// Sleeps for `ms` milliseconds.
+
+	pub fun Delay(self, ms: U32) {
+		self.state.api.SDL_Delay(ms)
+	}
+
+	/// Sleeps for `ns` nanoseconds.
+
+	pub fun DelayNS(self, ns: U64) {
+		self.state.api.SDL_DelayNS(ns)
+	}
+
+	/// Returns the current value of the high-resolution performance counter.
+
+	pub fun GetPerformanceCounter(self) -> U64 {
+		self.state.api.SDL_GetPerformanceCounter()
+	}
+
+	/// Returns the frequency (ticks per second) of the high-resolution performance counter.
+
+	pub fun GetPerformanceFrequency(self) -> U64 {
+		self.state.api.SDL_GetPerformanceFrequency()
+	}
+}

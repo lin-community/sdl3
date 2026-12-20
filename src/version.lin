@@ -1,0 +1,97 @@
+//! SDL3 packed version decoding and comparison helpers.
+//!
+//! SDL3 encodes version numbers as `major * 1_000_000 + minor * 1_000 + micro`
+//! (for example, `3.2.4` is encoded as `3002004`).
+
+/// Decoded SDL3 semantic version (`major.minor.micro`).
+pub struct Version {
+	pub major: I32
+	pub minor: I32
+	pub micro: I32
+}
+
+/// Encodes `(major, minor, micro)` into SDL3's packed integer format.
+pub fun EncodeVersion(major: I32, minor: I32, micro: I32) -> I32 {
+	major * 1000000 + minor * 1000 + micro
+}
+
+/// Decodes an SDL3 packed integer version (`SDL_GetVersion()`) into a `Version`.
+pub fun DecodeVersion(packed: I32) -> Version {
+	if packed <= 0 { return Version{ major: 0; minor: 0; micro: 0 } }
+	let major = packed / 1000000
+	let minor = packed / 1000 % 1000
+	let micro = packed % 1000
+	Version{ major: major; minor: minor; micro: micro }
+}
+
+fun DigitStr(d: I64) -> String {
+	match d {
+		0 => "0"
+		1 => "1"
+		2 => "2"
+		3 => "3"
+		4 => "4"
+		5 => "5"
+		6 => "6"
+		7 => "7"
+		8 => "8"
+		_ => "9"
+	}
+}
+
+fun I32ToDecString(n: I32) -> String {
+	if n == 0 { return "0" }
+	var v = n as I64
+	var neg = false
+	if v < 0 {
+		neg = true
+		v = -v
+	}
+	var digits = ""
+	for v > 0 {
+		digits = DigitStr(v % 10) + digits
+		v = v / 10
+	}
+	if neg {
+		"-" + digits
+	} else {
+		digits
+	}
+}
+
+def Version {
+	/// Constructs a `Version` from major, minor, and micro components.
+	pub fun New(major: I32, minor: I32, micro: I32) -> Version {
+		Version{ major: major; minor: minor; micro: micro }
+	}
+
+	/// Decodes an SDL3 packed version integer.
+
+	pub fun Decode(packed: I32) -> Version {
+		DecodeVersion(packed)
+	}
+
+	/// Encodes this version into SDL3's packed integer representation.
+
+	pub fun Encode(self) -> I32 {
+		EncodeVersion(self.major, self.minor, self.micro)
+	}
+
+	/// Returns `true` if this version is greater than or equal to `(major, minor, micro)`.
+
+	pub fun AtLeast(self, major: I32, minor: I32, micro: I32) -> Bool {
+		self.Encode() >= EncodeVersion(major, minor, micro)
+	}
+
+	/// Returns `true` if both versions have identical major, minor, and micro values.
+
+	pub fun Equals(self, other: Version) -> Bool {
+		self.major == other.major && self.minor == other.minor && self.micro == other.micro
+	}
+
+	/// Formats this version as `"major.minor.micro"`.
+
+	pub fun ToString(self) -> String {
+		I32ToDecString(self.major) + "." + I32ToDecString(self.minor) + "." + I32ToDecString(self.micro)
+	}
+}

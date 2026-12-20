@@ -1,0 +1,86 @@
+//! Structured error type and error codes for SDL3 operations.
+
+import std.ffi
+
+pub const ERR_SDL_CALL_FAILED: I32 = -10
+pub const ERR_INVALID_HANDLE: I32 = -11
+pub const ERR_INVALID_ARGUMENT: I32 = -12
+pub const ERR_NOT_INITIALIZED: I32 = -13
+
+/// Returns a human-readable symbolic name for an SDL3 binding error code.
+pub fun ErrorCodeName(code: I32) -> String {
+	match code {
+		-1 => "ERR_LIBRARY_NOT_FOUND"
+		-2 => "ERR_SYMBOL_NOT_FOUND"
+		-10 => "ERR_SDL_CALL_FAILED"
+		-11 => "ERR_INVALID_HANDLE"
+		-12 => "ERR_INVALID_ARGUMENT"
+		-13 => "ERR_NOT_INITIALIZED"
+		_ => "ERR_UNKNOWN"
+	}
+}
+
+/// Structured error returned by SDL3 wrapper operations.
+pub struct SdlError {
+	pub code: I32
+	pub message: String
+}
+
+def SdlError {
+	/// Constructs an error with code and message.
+	pub fun New(code: I32, message: String) -> SdlError {
+		SdlError{ code: code; message: message }
+	}
+
+	/// Converts a dynamic loader `LoadError` into an `SdlError`.
+
+	pub fun FromLoadError(err: LoadError) -> SdlError {
+		SdlError{ code: err.code; message: err.message }
+	}
+
+	/// Reads the latest SDL3 error string via `SDL_GetError`, falling back to `fallback`.
+
+	pub fun FromApi(api: ^Api, fallback: String) -> SdlError {
+		let msg = ReadLastErrorMessage(api, fallback)
+		SdlError{ code: ERR_SDL_CALL_FAILED; message: msg }
+	}
+
+	/// Returns `true` if the SDL3 shared library could not be loaded.
+
+	pub fun IsLibraryMissing(self) -> Bool {
+		self.code == ERR_LIBRARY_NOT_FOUND
+	}
+
+	/// Returns `true` if a required SDL3 symbol could not be resolved.
+
+	pub fun IsSymbolMissing(self) -> Bool {
+		self.code == ERR_SYMBOL_NOT_FOUND
+	}
+
+	/// Returns `true` if the error was caused by a destroyed or invalid handle.
+
+	pub fun IsInvalidHandle(self) -> Bool {
+		self.code == ERR_INVALID_HANDLE
+	}
+
+	/// Formats the error as a diagnostic string.
+
+	pub fun ToString(self) -> String {
+		ErrorCodeName(self.code) + ": " + self.message
+	}
+}
+
+/// Reads the current `SDL_GetError()` string from `api`, or returns `fallback` if empty/null.
+pub fun ReadLastErrorMessage(api: ^Api, fallback: String) -> String {
+	match api.SDL_GetError() {
+		.Some(ptr) => {
+			let msg = unsafe ffi.StringFromC(ptr)
+			if msg == "" {
+				fallback
+			} else {
+				msg
+			}
+		}
+		.None => fallback
+	}
+}

@@ -1,0 +1,176 @@
+//! Safe ergonomic wrapper around the 128-byte `SDL_Event` C union.
+
+import std.ffi
+
+/// High-level wrapper around an `SDL_Event` union value.
+pub struct Event {
+	pub raw: SDL_Event
+}
+
+/// Returns a zero-initialized `SDL_Event` union.
+pub fun ZeroEvent() -> SDL_Event {
+	let buf = unsafe ffi.AllocBytes(SizeOf[SDL_Event]())
+	defer {
+		unsafe ffi.Free(buf)
+	}
+	unsafe {
+		let ptr = buf as *SDL_Event
+		ptr[0]
+	}
+}
+
+/// Returns a human-readable symbolic name for an SDL3 event type code.
+pub fun EventTypeName(eventType: U32) -> String {
+	match eventType as I32 {
+		0 => "SDL_EVENT_FIRST"
+		256 => "SDL_EVENT_QUIT"
+		257 => "SDL_EVENT_TERMINATING"
+		258 => "SDL_EVENT_LOW_MEMORY"
+		514 => "SDL_EVENT_WINDOW_SHOWN"
+		515 => "SDL_EVENT_WINDOW_HIDDEN"
+		516 => "SDL_EVENT_WINDOW_EXPOSED"
+		517 => "SDL_EVENT_WINDOW_MOVED"
+		518 => "SDL_EVENT_WINDOW_RESIZED"
+		519 => "SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED"
+		521 => "SDL_EVENT_WINDOW_MINIMIZED"
+		522 => "SDL_EVENT_WINDOW_MAXIMIZED"
+		523 => "SDL_EVENT_WINDOW_RESTORED"
+		524 => "SDL_EVENT_WINDOW_MOUSE_ENTER"
+		525 => "SDL_EVENT_WINDOW_MOUSE_LEAVE"
+		526 => "SDL_EVENT_WINDOW_FOCUS_GAINED"
+		527 => "SDL_EVENT_WINDOW_FOCUS_LOST"
+		528 => "SDL_EVENT_WINDOW_CLOSE_REQUESTED"
+		768 => "SDL_EVENT_KEY_DOWN"
+		769 => "SDL_EVENT_KEY_UP"
+		770 => "SDL_EVENT_TEXT_EDITING"
+		771 => "SDL_EVENT_TEXT_INPUT"
+		1024 => "SDL_EVENT_MOUSE_MOTION"
+		1025 => "SDL_EVENT_MOUSE_BUTTON_DOWN"
+		1026 => "SDL_EVENT_MOUSE_BUTTON_UP"
+		1027 => "SDL_EVENT_MOUSE_WHEEL"
+		1536 => "SDL_EVENT_JOYSTICK_AXIS_MOTION"
+		1616 => "SDL_EVENT_GAMEPAD_AXIS_MOTION"
+		1617 => "SDL_EVENT_GAMEPAD_BUTTON_DOWN"
+		1618 => "SDL_EVENT_GAMEPAD_BUTTON_UP"
+		32768 => "SDL_EVENT_USER"
+		65535 => "SDL_EVENT_LAST"
+		_ => "SDL_EVENT_UNKNOWN"
+	}
+}
+
+def Event {
+	/// Wraps a raw `SDL_Event` value.
+	pub fun FromRaw(raw: SDL_Event) -> Event {
+		Event{ raw: raw }
+	}
+
+	/// Returns an empty zero-initialized `Event`.
+
+	pub fun Empty() -> Event {
+		Event{ raw: ZeroEvent() }
+	}
+
+	/// Returns the `SDL_EventType` discriminant (`type` field).
+
+	pub fun Type(self) -> U32 {
+		unsafe self.raw.type_
+	}
+
+	/// Returns the event timestamp in nanoseconds.
+
+	pub fun Timestamp(self) -> U64 {
+		let common = unsafe self.raw.common
+		common.timestamp
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_QUIT`.
+
+	pub fun IsQuit(self) -> Bool {
+		self.Type() == SDL_EVENT_QUIT as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_KEY_DOWN`.
+
+	pub fun IsKeyDown(self) -> Bool {
+		self.Type() == SDL_EVENT_KEY_DOWN as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_KEY_UP`.
+
+	pub fun IsKeyUp(self) -> Bool {
+		self.Type() == SDL_EVENT_KEY_UP as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_MOUSE_MOTION`.
+
+	pub fun IsMouseMotion(self) -> Bool {
+		self.Type() == SDL_EVENT_MOUSE_MOTION as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_MOUSE_BUTTON_DOWN`.
+
+	pub fun IsMouseButtonDown(self) -> Bool {
+		self.Type() == SDL_EVENT_MOUSE_BUTTON_DOWN as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_MOUSE_BUTTON_UP`.
+
+	pub fun IsMouseButtonUp(self) -> Bool {
+		self.Type() == SDL_EVENT_MOUSE_BUTTON_UP as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_MOUSE_WHEEL`.
+
+	pub fun IsMouseWheel(self) -> Bool {
+		self.Type() == SDL_EVENT_MOUSE_WHEEL as U32
+	}
+
+	/// Returns `true` if this is any window event (`0x200..=0x2FF`).
+
+	pub fun IsWindowEvent(self) -> Bool {
+		let t = self.Type()
+		t >= 0x200 && t <= 0x2FF
+	}
+
+	/// Interprets the union payload as `SDL_CommonEvent`.
+
+	pub fun AsCommon(self) -> SDL_CommonEvent {
+		unsafe self.raw.common
+	}
+
+	/// Interprets the union payload as `SDL_WindowEvent`.
+
+	pub fun AsWindow(self) -> SDL_WindowEvent {
+		unsafe self.raw.window
+	}
+
+	/// Interprets the union payload as `SDL_KeyboardEvent`.
+
+	pub fun AsKey(self) -> SDL_KeyboardEvent {
+		unsafe self.raw.key
+	}
+
+	/// Interprets the union payload as `SDL_MouseMotionEvent`.
+
+	pub fun AsMouseMotion(self) -> SDL_MouseMotionEvent {
+		unsafe self.raw.motion
+	}
+
+	/// Interprets the union payload as `SDL_MouseButtonEvent`.
+
+	pub fun AsMouseButton(self) -> SDL_MouseButtonEvent {
+		unsafe self.raw.button
+	}
+
+	/// Interprets the union payload as `SDL_MouseWheelEvent`.
+
+	pub fun AsMouseWheel(self) -> SDL_MouseWheelEvent {
+		unsafe self.raw.wheel
+	}
+
+	/// Interprets the union payload as `SDL_QuitEvent`.
+
+	pub fun AsQuit(self) -> SDL_QuitEvent {
+		unsafe self.raw.quit
+	}
+}

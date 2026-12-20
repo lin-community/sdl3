@@ -1,0 +1,109 @@
+//! Ergonomic constructors and value types for SDL3 geometry, colors, audio, and input.
+
+/// Window pixel dimensions returned by `Window.GetSize()`.
+pub struct WindowSize {
+	pub width: I32
+	pub height: I32
+}
+
+/// Snapshot of mouse button bitmask and cursor coordinates.
+pub struct MouseState {
+	pub buttons: SDL_MouseButtonFlags
+	pub x: F32
+	pub y: F32
+}
+
+/// Constructs an `SDL_Color` with RGBA components.
+pub fun ColorRgba(r: U8, g: U8, b: U8, a: U8) -> SDL_Color {
+	SDL_Color{
+		r: r
+		g: g
+		b: b
+		a: a
+	}
+}
+
+/// Constructs an opaque `SDL_Color` (`a = 255`).
+pub fun ColorRgb(r: U8, g: U8, b: U8) -> SDL_Color {
+	SDL_Color{
+		r: r
+		g: g
+		b: b
+		a: 255 as U8
+	}
+}
+
+/// Constructs an `SDL_FRect`.
+pub fun Rect(x: F32, y: F32, w: F32, h: F32) -> SDL_FRect {
+	SDL_FRect{
+		x: x
+		y: y
+		w: w
+		h: h
+	}
+}
+
+/// Constructs an `SDL_FPoint`.
+pub fun Point(x: F32, y: F32) -> SDL_FPoint {
+	SDL_FPoint{ x: x; y: y }
+}
+
+/// Constructs an `SDL_AudioSpec`.
+pub fun AudioSpec(format: SDL_AudioFormat, channels: I32, freq: I32) -> SDL_AudioSpec {
+	SDL_AudioSpec{ format: format; channels: channels; freq: freq }
+}
+
+pub const COLOR_BLACK: SDL_Color = SDL_Color{
+	r: 0
+	g: 0
+	b: 0
+	a: 255
+}
+pub const COLOR_WHITE: SDL_Color = SDL_Color{
+	r: 255
+	g: 255
+	b: 255
+	a: 255
+}
+pub const COLOR_RED: SDL_Color = SDL_Color{
+	r: 255
+	g: 0
+	b: 0
+	a: 255
+}
+pub const COLOR_GREEN: SDL_Color = SDL_Color{
+	r: 0
+	g: 255
+	b: 0
+	a: 255
+}
+pub const COLOR_BLUE: SDL_Color = SDL_Color{
+	r: 0
+	g: 0
+	b: 255
+	a: 255
+}
+pub const COLOR_YELLOW: SDL_Color = SDL_Color{
+	r: 255
+	g: 255
+	b: 0
+	a: 255
+}
+pub const COLOR_CYAN: SDL_Color = SDL_Color{
+	r: 0
+	g: 255
+	b: 255
+	a: 255
+}
+pub const COLOR_MAGENTA: SDL_Color = SDL_Color{
+	r: 255
+	g: 0
+	b: 255
+	a: 255
+}
+pub const COLOR_TRANSPARENT: SDL_Color = SDL_Color{
+	r: 0
+	g: 0
+	b: 0
+	a: 0
+}
