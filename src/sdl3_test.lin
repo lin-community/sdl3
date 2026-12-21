@@ -1,5 +1,6 @@
 @file:When(BuildTarget.IS_TEST)
 
+import std.os
 import std.testing
 
 @Test
@@ -326,7 +327,27 @@ fun HostSystemLibraryPath() -> String {
 fun TestLoaderContinuesPastSymbolMiss(t: ^testing.Test) {
 	let bad = HostSystemLibraryPath()
 	let cands = CandidateLibraryPaths(bad)
-	match LoadApi(bad) {
+	let previousEnv = os.LookupEnv("LIN_SDL3_LIB")
+	match os.SetEnv("LIN_SDL3_LIB", bad) {
+		.Ok(_) => {}
+		.Err(e) => {
+			t.Fail("SetEnv failed: " + e.ToString())
+			return
+		}
+	}
+	defer {
+		match previousEnv {
+			.Some(v) => {
+				_ = os.SetEnv("LIN_SDL3_LIB", v)
+			}
+			.None => {
+				_ = os.UnsetEnv("LIN_SDL3_LIB")
+			}
+		}
+	}
+	// Empty path keeps candidate search: env candidate with missing symbols
+	// must not stop fallback to remaining default SDL3 candidates.
+	match LoadApi("") {
 		.Ok(api) => t.Assert(api.LibraryPath() != bad)
 		.Err(err) => {
 			t.Equal(err.code, ERR_SYMBOL_NOT_FOUND)
@@ -376,5 +397,124 @@ fun TestLoadLibraryFromEmptyPathUsesFreshHandle(t: ^testing.Test) {
 	match LoadApi("") {
 		.Ok(api) => t.Assert(api.LibraryPath().Len() > 0)
 		.Err(e) => t.Fail("LoadApi after LoadLibraryFrom failed: " + e.ToString())
+	}
+}
+
+@Test
+fun TestMissingExplicitPathPreservesLoadedState(t: ^testing.Test) {
+	let beforeAvail = IsAvailable()
+	let beforeHandle: ?USize = match LoadApi("") {
+		.Ok(api) => .Some(api.Handle() as USize)
+		.Err(_) => .None
+	}
+	let beforePath = LoadedLibraryPath()
+	let missing = "__nonexistent_sdl3_explicit_path_for_test__.dylib"
+
+	match LoadLibraryFrom(missing) {
+		.Ok(_) => {
+			t.Fail("LoadLibraryFrom unexpectedly succeeded for missing explicit path")
+			return
+		}
+		.Err(err) => {
+			t.Equal(err.code, ERR_LIBRARY_NOT_FOUND)
+			t.Assert(err.message.Contains(missing))
+			t.Assert(err.message.Contains("tried: " + missing + ")"))
+			t.Assert(!err.message.Contains("libSDL3"))
+		}
+	}
+	t.Equal(LoadedLibraryPath(), beforePath)
+	t.Equal(IsAvailable(), beforeAvail)
+	match LoadApi("") {
+		.Ok(api) => match beforeHandle {
+			.Some(h) => t.Equal(api.Handle() as USize, h)
+			.None => t.Fail("default API appeared after failed explicit LoadLibraryFrom")
+		}
+		.Err(_) => match beforeHandle {
+			.Some(_) => t.Fail("default API lost after failed explicit LoadLibraryFrom")
+			.None => {}
+		}
+	}
+
+	// Explicit LoadApi(path) must likewise fail without touching default state.
+	match LoadApi(missing) {
+		.Ok(_) => t.Fail("LoadApi unexpectedly succeeded for missing explicit path")
+		.Err(err) => {
+			t.Equal(err.code, ERR_LIBRARY_NOT_FOUND)
+			t.Assert(err.message.Contains("tried: " + missing + ")"))
+			t.Assert(!err.message.Contains("libSDL3"))
+		}
+	}
+	t.Equal(LoadedLibraryPath(), beforePath)
+	t.Equal(IsAvailable(), beforeAvail)
+}
+
+fun ConcurrentLoaderWorker(id: I64, iters: I64) -> I64 {
+	let missing = "__nonexistent_sdl3_concurrent_path_for_test__.dylib"
+	var ok: I64 = 1
+	var i: I64 = 0
+	for i < iters {
+		let lane = id % 4
+		if lane == 0 {
+			match LoadLibraryFrom(missing) {
+				.Ok(_) => {
+					ok = 0
+				}
+				.Err(err) => {
+					if err.code != ERR_LIBRARY_NOT_FOUND {
+						ok = 0
+					}
+				}
+			}
+		} else if lane == 1 {
+			match LoadApi("") {
+				.Ok(api) => {
+					if api.LibraryPath() == "" {
+						ok = 0
+					}
+				}
+				.Err(err) => {
+					if err.code != ERR_LIBRARY_NOT_FOUND && err.code != ERR_SYMBOL_NOT_FOUND {
+						ok = 0
+					}
+				}
+			}
+		} else if lane == 2 {
+			_ = IsAvailable()
+			_ = LoadedLibraryPath()
+		} else {
+			match LoadApi(missing) {
+				.Ok(_) => {
+					ok = 0
+				}
+				.Err(err) => {
+					if err.code != ERR_LIBRARY_NOT_FOUND {
+						ok = 0
+					}
+				}
+			}
+		}
+		i += 1
+	}
+	ok
+}
+
+@Test
+fun TestConcurrentLoaderStateAccess(t: ^testing.Test) {
+	let tasks: List[Task[I64]] = []
+	var i: I64 = 0
+	for i < 8 {
+		let id = i
+		tasks.Push(spawn { ConcurrentLoaderWorker(id, 6) })
+		i += 1
+	}
+	for task in tasks {
+		t.Equal(task.Join(), 1)
+	}
+	let avail = IsAvailable()
+	let path = LoadedLibraryPath()
+	if avail {
+		t.Assert(path.Len() > 0)
+	} else {
+		t.Equal(path, "")
 	}
 }
