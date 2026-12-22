@@ -1,6 +1,6 @@
 //! Idiomatic `AudioStream` wrapper for SDL3 audio playback/recording streams.
 
-import std.ffi
+import core.ffi
 
 struct AudioStreamState {
 	api: ^Api

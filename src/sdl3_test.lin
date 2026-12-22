@@ -308,6 +308,29 @@ fun TestZeroEventNoHeapAndEventAccessors(t: ^testing.Test) {
 	t.Equal(SizeOf[SDL_Event](), 128)
 }
 
+@Test
+fun TestLoaderRejectsInteriorNulPath(t: ^testing.Test) {
+	// Interior NUL bytes cannot be represented in a C path: ToCString must reject them
+	// instead of truncating the path and silently opening a different library.
+	let nulPath = "libSDL3\0hidden.dylib"
+	let before = LoadedLibraryPath()
+	match LoadApi(nulPath) {
+		.Ok(_) => t.Fail("LoadApi accepted a path with an interior NUL byte")
+		.Err(err) => {
+			t.Equal(err.code, ERR_LIBRARY_NOT_FOUND)
+			t.Assert(err.message.Contains("tried: "))
+			t.Assert(!err.message.Contains("libSDL3.0.dylib"))
+		}
+	}
+	match LoadLibraryFrom(nulPath) {
+		.Ok(_) => t.Fail("LoadLibraryFrom accepted a path with an interior NUL byte")
+		.Err(err) => {
+			t.Equal(err.code, ERR_LIBRARY_NOT_FOUND)
+		}
+	}
+	t.Equal(LoadedLibraryPath(), before)
+}
+
 @When(BuildTarget.OS == .Windows)
 fun HostSystemLibraryPath() -> String {
 	"kernel32.dll"

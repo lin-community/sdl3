@@ -1,6 +1,8 @@
 //! Idiomatic `Window`, `Renderer`, and `Texture` wrappers designed for `defer`-based cleanup.
 
-import std.ffi
+import core.ffi
+import std.alloc
+import std.ffi as sffi
 
 struct WindowState {
 	api: ^Api
@@ -83,14 +85,18 @@ def Window {
 			.Some(p) => p
 			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
 		}
-		let ctitle = unsafe ffi.ToCString(title)
-		defer {
-			unsafe ffi.Free(ctitle as *ffi.CVoid)
+		match sffi.ToCString(title) {
+			.Some(ctitle) => {
+				defer {
+					unsafe alloc.Free(ctitle)
+				}
+				if !self.state.api.SDL_SetWindowTitle(.Some(ptr), .Some(ctitle)) {
+					return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowTitle failed"))
+				}
+				.Ok(.())
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "window title contains an interior NUL byte"))
 		}
-		if !self.state.api.SDL_SetWindowTitle(.Some(ptr), .Some(ctitle)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowTitle failed"))
-		}
-		.Ok(.())
 	}
 
 	/// Queries the current window dimensions in screen coordinates.
@@ -164,13 +170,17 @@ def Window {
 				.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateRenderer failed"))
 			}
 		} else {
-			let cname = unsafe ffi.ToCString(driverName)
-			defer {
-				unsafe ffi.Free(cname as *ffi.CVoid)
-			}
-			match self.state.api.SDL_CreateRenderer(.Some(ptr), .Some(cname)) {
-				.Some(r) => .Ok(NewRendererFromRaw(self.state.api, r))
-				.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateRenderer failed"))
+			match sffi.ToCString(driverName) {
+				.Some(cname) => {
+					defer {
+						unsafe alloc.Free(cname)
+					}
+					match self.state.api.SDL_CreateRenderer(.Some(ptr), .Some(cname)) {
+						.Some(r) => .Ok(NewRendererFromRaw(self.state.api, r))
+						.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateRenderer failed"))
+					}
+				}
+				.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "renderer driver name contains an interior NUL byte"))
 			}
 		}
 	}
