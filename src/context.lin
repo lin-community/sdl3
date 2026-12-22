@@ -1,6 +1,8 @@
 //! High-level SDL3 `Context`, initialization, events, input, and timer entry points.
 
-import std.ffi
+import core.ffi
+import std.alloc
+import std.ffi as sffi
 
 struct ContextState {
 	api: ^Api
@@ -175,9 +177,12 @@ def Context {
 		if width <= 0 || height <= 0 {
 			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "window dimensions must be positive"))
 		}
-		let ctitle = unsafe ffi.ToCString(title)
+		let ctitle = match sffi.ToCString(title) {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "window title contains NUL byte"))
+		}
 		defer {
-			unsafe ffi.Free(ctitle as *ffi.CVoid)
+			unsafe alloc.Free(ctitle)
 		}
 		match self.state.api.SDL_CreateWindow(.Some(ctitle), width, height, flags) {
 			.Some(w) => .Ok(NewWindowFromRaw(self.state.api, w))

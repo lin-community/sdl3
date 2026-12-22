@@ -1,6 +1,7 @@
 //! Safe ergonomic wrapper around the 128-byte `SDL_Event` C union.
 
-import std.ffi
+import core.ffi
+import std.alloc
 
 /// High-level wrapper around an `SDL_Event` union value.
 pub struct Event {
@@ -9,9 +10,9 @@ pub struct Event {
 
 /// Returns a zero-initialized `SDL_Event` union.
 pub fun ZeroEvent() -> SDL_Event {
-	let buf = unsafe ffi.AllocBytes(SizeOf[SDL_Event]())
+	let buf = (unsafe alloc.Alloc[U8](SizeOf[SDL_Event]())) as *ffi.CVoid
 	defer {
-		unsafe ffi.Free(buf)
+		unsafe alloc.Free(buf)
 	}
 	unsafe {
 		let ptr = buf as *SDL_Event

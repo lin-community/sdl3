@@ -1,6 +1,7 @@
 //! Idiomatic `AudioStream` wrapper for SDL3 audio playback/recording streams.
 
-import std.ffi
+import core.ffi
+import std.alloc
 
 struct AudioStreamState {
 	api: ^Api
@@ -70,9 +71,9 @@ def AudioStream {
 	pub fun PutData(self, data: List[U8]) -> Unit ! SdlError {
 		let n = data.Len()
 		if n == 0 { return .Ok(.()) }
-		let raw = unsafe ffi.AllocBytes(n)
+		let raw = (unsafe alloc.Alloc[U8](n)) as *ffi.CVoid
 		defer {
-			unsafe ffi.Free(raw)
+			unsafe alloc.Free(raw)
 		}
 		unsafe {
 			let dst = raw as *U8

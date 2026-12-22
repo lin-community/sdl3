@@ -1,6 +1,8 @@
 //! Idiomatic `Window`, `Renderer`, and `Texture` wrappers designed for `defer`-based cleanup.
 
-import std.ffi
+import core.ffi
+import std.alloc
+import std.ffi as sffi
 
 struct WindowState {
 	api: ^Api
@@ -83,9 +85,12 @@ def Window {
 			.Some(p) => p
 			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
 		}
-		let ctitle = unsafe ffi.ToCString(title)
+		let ctitle = match sffi.ToCString(title) {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "window title contains NUL byte"))
+		}
 		defer {
-			unsafe ffi.Free(ctitle as *ffi.CVoid)
+			unsafe alloc.Free(ctitle)
 		}
 		if !self.state.api.SDL_SetWindowTitle(.Some(ptr), .Some(ctitle)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowTitle failed"))
@@ -164,9 +169,12 @@ def Window {
 				.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateRenderer failed"))
 			}
 		} else {
-			let cname = unsafe ffi.ToCString(driverName)
+			let cname = match sffi.ToCString(driverName) {
+				.Some(p) => p
+				.None => return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "driver name contains NUL byte"))
+			}
 			defer {
-				unsafe ffi.Free(cname as *ffi.CVoid)
+				unsafe alloc.Free(cname)
 			}
 			match self.state.api.SDL_CreateRenderer(.Some(ptr), .Some(cname)) {
 				.Some(r) => .Ok(NewRendererFromRaw(self.state.api, r))
