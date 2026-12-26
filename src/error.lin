@@ -1,6 +1,6 @@
 //! Structured error type and error codes for SDL3 operations.
 
-import std.ffi
+import std.ffi as sffi
 
 pub const ERR_SDL_CALL_FAILED: I32 = -10
 pub const ERR_INVALID_HANDLE: I32 = -11
@@ -74,7 +74,7 @@ def SdlError {
 pub fun ReadLastErrorMessage(api: ^Api, fallback: String) -> String {
 	match api.SDL_GetError() {
 		.Some(ptr) => {
-			let msg = unsafe ffi.StringFromC(ptr)
+			let msg = unsafe sffi.StringFromC(ptr)
 			if msg == "" {
 				fallback
 			} else {

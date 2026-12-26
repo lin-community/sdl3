@@ -1,7 +1,6 @@
 //! Idiomatic `AudioStream` wrapper for SDL3 audio playback/recording streams.
 
 import core.ffi
-import std.alloc
 
 struct AudioStreamState {
 	api: ^Api
@@ -66,24 +65,27 @@ def AudioStream {
 		.Ok(.())
 	}
 
-	/// Copies `data` into an unmanaged buffer and feeds it to `SDL_PutAudioStreamData`.
+	/// Feeds `data` directly to `SDL_PutAudioStreamData` (SDL copies the bytes synchronously).
 
 	pub fun PutData(self, data: List[U8]) -> Unit ! SdlError {
 		let n = data.Len()
 		if n == 0 { return .Ok(.()) }
-		let raw = (unsafe alloc.Alloc[U8](n)) as *ffi.CVoid
-		defer {
-			unsafe alloc.Free(raw)
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
 		}
-		unsafe {
-			let dst = raw as *U8
-			var i: I64 = 0
-			for i < n {
-				dst[i] = data[i]
-				i += 1
-			}
+		if n > 2147483647 {
+			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "audio buffer length exceeds I32 range"))
 		}
-		self.PutRawData(raw, n as I32)
+		var ok = false
+		fixed (data) {
+			let rawPtr: ?*ffi.CVoid = .Some((unsafe data.AsPtr()) as *ffi.CVoid)
+			ok = self.state.api.SDL_PutAudioStreamData(.Some(ptr), rawPtr, n as I32)
+		}
+		if !ok {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_PutAudioStreamData failed"))
+		}
+		.Ok(.())
 	}
 
 	/// Resumes playback/recording on the device bound to this audio stream.

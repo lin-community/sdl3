@@ -39,6 +39,7 @@ typedef Uint32 SDL_InitFlags;
 
 extern SDL_DECLSPEC bool SDLCALL SDL_Init(SDL_InitFlags flags);
 extern SDL_DECLSPEC void SDLCALL SDL_Quit(void);
+extern SDL_DECLSPEC void SDLCALL SDL_QuitSubSystem(SDL_InitFlags flags);
 extern SDL_DECLSPEC SDL_InitFlags SDLCALL SDL_WasInit(SDL_InitFlags flags);
 extern SDL_DECLSPEC int SDLCALL SDL_GetVersion(void);
 extern SDL_DECLSPEC const char * SDLCALL SDL_GetError(void);

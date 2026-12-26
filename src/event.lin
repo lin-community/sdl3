@@ -1,23 +1,19 @@
 //! Safe ergonomic wrapper around the 128-byte `SDL_Event` C union.
 
-import core.ffi
-import std.alloc
+import core.mem
 
 /// High-level wrapper around an `SDL_Event` union value.
 pub struct Event {
 	pub raw: SDL_Event
 }
 
-/// Returns a zero-initialized `SDL_Event` union.
+/// Returns a zero-initialized `SDL_Event` union without heap allocation.
 pub fun ZeroEvent() -> SDL_Event {
-	let buf = (unsafe alloc.Alloc[U8](SizeOf[SDL_Event]())) as *ffi.CVoid
-	defer {
-		unsafe alloc.Free(buf)
-	}
+	var raw: SDL_Event = unsafe mem.Uninit[SDL_Event]()
 	unsafe {
-		let ptr = buf as *SDL_Event
-		ptr[0]
+		mem.Zero(&raw as *U8, SizeOf[SDL_Event]())
 	}
+	raw
 }
 
 /// Returns a human-readable symbolic name for an SDL3 event type code.
