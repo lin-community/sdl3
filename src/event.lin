@@ -9,7 +9,9 @@ pub struct Event {
 
 /// Returns a zero-initialized `SDL_Event` union without heap allocation.
 pub fun ZeroEvent() -> SDL_Event {
+	// SAFETY: POD struct is zero-initialized or fully written before any field is read.
 	var raw: SDL_Event = unsafe mem.Uninit[SDL_Event]()
+	// SAFETY: raw is a stack-allocated SDL_Event of exactly SizeOf[SDL_Event]() bytes; zeroing initializes all union bytes.
 	unsafe {
 		mem.Zero(&raw as *U8, SizeOf[SDL_Event]())
 	}
@@ -70,12 +72,14 @@ def Event {
 	/// Returns the `SDL_EventType` discriminant (`type` field).
 
 	pub fun Type(self) -> U32 {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.type_
 	}
 
 	/// Returns the event timestamp in nanoseconds.
 
 	pub fun Timestamp(self) -> U64 {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		let common = unsafe self.raw.common
 		common.timestamp
 	}
@@ -132,42 +136,49 @@ def Event {
 	/// Interprets the union payload as `SDL_CommonEvent`.
 
 	pub fun AsCommon(self) -> SDL_CommonEvent {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.common
 	}
 
 	/// Interprets the union payload as `SDL_WindowEvent`.
 
 	pub fun AsWindow(self) -> SDL_WindowEvent {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.window
 	}
 
 	/// Interprets the union payload as `SDL_KeyboardEvent`.
 
 	pub fun AsKey(self) -> SDL_KeyboardEvent {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.key
 	}
 
 	/// Interprets the union payload as `SDL_MouseMotionEvent`.
 
 	pub fun AsMouseMotion(self) -> SDL_MouseMotionEvent {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.motion
 	}
 
 	/// Interprets the union payload as `SDL_MouseButtonEvent`.
 
 	pub fun AsMouseButton(self) -> SDL_MouseButtonEvent {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.button
 	}
 
 	/// Interprets the union payload as `SDL_MouseWheelEvent`.
 
 	pub fun AsMouseWheel(self) -> SDL_MouseWheelEvent {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.wheel
 	}
 
 	/// Interprets the union payload as `SDL_QuitEvent`.
 
 	pub fun AsQuit(self) -> SDL_QuitEvent {
+		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.quit
 	}
 }

@@ -79,6 +79,7 @@ def AudioStream {
 		}
 		var ok = false
 		fixed (data) {
+			// SAFETY: buffer is pinned by the enclosing fixed block and remains valid for the duration of this FFI call.
 			let rawPtr: ?*ffi.CVoid = .Some((unsafe data.AsPtr()) as *ffi.CVoid)
 			ok = self.state.api.SDL_PutAudioStreamData(.Some(ptr), rawPtr, n as I32)
 		}

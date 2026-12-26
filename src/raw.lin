@@ -53,8 +53,10 @@ fun DynOpen(path: String) -> ?*ffi.CVoid {
 	match sffi.ToCString(path) {
 		.Some(cpath) => {
 			defer {
+				// SAFETY: pointer was allocated by ToCString/TryAlloc and is freed once after C consumers finish.
 				unsafe alloc.Free(cpath)
 			}
+			// SAFETY: cpath is a valid NUL-terminated C string for this synchronous OS dynamic loader call.
 			unsafe win_load_library(cpath)
 		}
 		.None => .None
@@ -66,8 +68,10 @@ fun DynOpen(path: String) -> ?*ffi.CVoid {
 	match sffi.ToCString(path) {
 		.Some(cpath) => {
 			defer {
+				// SAFETY: pointer was allocated by ToCString/TryAlloc and is freed once after C consumers finish.
 				unsafe alloc.Free(cpath)
 			}
+			// SAFETY: cpath is a valid NUL-terminated C string for this synchronous OS dynamic loader call.
 			unsafe unix_dlopen(cpath, 1)
 		}
 		.None => .None
@@ -85,8 +89,10 @@ fun DynSym(handle: *ffi.CVoid, name: String) -> ?*ffi.CVoid {
 	match sffi.ToCString(name) {
 		.Some(cname) => {
 			defer {
+				// SAFETY: pointer was allocated by ToCString/TryAlloc and is freed once after C consumers finish.
 				unsafe alloc.Free(cname)
 			}
+			// SAFETY: handle is a valid loaded library handle and cname is a valid NUL-terminated C string.
 			unsafe win_get_proc_address(handle, cname)
 		}
 		.None => .None
@@ -98,8 +104,10 @@ fun DynSym(handle: *ffi.CVoid, name: String) -> ?*ffi.CVoid {
 	match sffi.ToCString(name) {
 		.Some(cname) => {
 			defer {
+				// SAFETY: pointer was allocated by ToCString/TryAlloc and is freed once after C consumers finish.
 				unsafe alloc.Free(cname)
 			}
+			// SAFETY: handle is a valid loaded library handle and cname is a valid NUL-terminated C string.
 			unsafe unix_dlsym(handle, cname)
 		}
 		.None => .None
@@ -115,11 +123,13 @@ fun DynSym(handle: *ffi.CVoid, name: String) -> ?*ffi.CVoid {
 
 @When(BuildTarget.OS == .Windows)
 fun DynClose(handle: *ffi.CVoid) {
+	// SAFETY: handle was opened by DynOpen and is closed at most once when no longer referenced.
 	_ = unsafe win_free_library(handle)
 }
 
 @When(BuildTarget.IS_UNIX)
 fun DynClose(handle: *ffi.CVoid) {
+	// SAFETY: handle was opened by DynOpen and is closed at most once when no longer referenced.
 	_ = unsafe unix_dlclose(handle)
 }
 
@@ -556,8 +566,10 @@ fun LoadApiFromHandle(handle: *ffi.CVoid, path: String) -> ^Api ! LoadError {
 	})
 }
 
+// SAFETY: global library API cache accessed exclusively while holding the loader lock.
 unsafe var gDefaultApi: ?^Api = .None
 // Retired handles stay mapped until process exit to eliminate hot-swap use-after-free.
+// SAFETY: global list of retired library handles accessed exclusively while holding the loader lock.
 unsafe var gRetiredHandles: List[*ffi.CVoid] = []
 // Channel semaphore: token present means locked, empty means unlocked.
 let gLoadLock: Channel[Bool] = Channel[Bool].New(1)
@@ -585,6 +597,7 @@ fun ReleaseLoadLock() {
 }
 
 fun RetireHandle(handle: *ffi.CVoid) {
+	// SAFETY: caller holds the loader lock serializing access to global library state.
 	unsafe {
 		gRetiredHandles.Push(handle)
 	}
@@ -592,6 +605,7 @@ fun RetireHandle(handle: *ffi.CVoid) {
 
 fun LoadApiLocked(overridePath: String) -> ^Api ! LoadError {
 	if overridePath == "" {
+		// SAFETY: caller holds the loader lock serializing access to global library state.
 		if let .Some(cached) = unsafe gDefaultApi {
 			return .Ok(cached)
 		}
@@ -617,6 +631,7 @@ fun LoadApiLocked(overridePath: String) -> ^Api ! LoadError {
 			match LoadApiFromHandle(handle, cand) {
 				.Ok(api) => {
 					if overridePath == "" {
+						// SAFETY: caller holds the loader lock serializing access to global library state.
 						unsafe {
 							gDefaultApi = .Some(api)
 						}
@@ -659,6 +674,7 @@ pub fun LoadLibraryFrom(path: String) -> Unit ! LoadError {
 		return .Ok(.())
 	}
 	let api = try LoadApiLocked(path)
+	// SAFETY: caller holds the loader lock serializing access to global library state.
 	let prev = unsafe { gDefaultApi }
 	unsafe {
 		gDefaultApi = .Some(api)
@@ -687,6 +703,7 @@ pub fun LoadedLibraryPath() -> String {
 	defer {
 		ReleaseLoadLock()
 	}
+	// SAFETY: caller holds the loader lock serializing access to global library state.
 	match unsafe gDefaultApi {
 		.Some(api) => api.path
 		.None => ""
@@ -704,206 +721,247 @@ def Api {
 
 	pub fun SDL_Init(self, flags: SDL_InitFlags) -> Bool {
 		let f = self.sdlInit
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(flags)
 	}
 
 	pub fun SDL_Quit(self) {
 		let f = self.sdlQuit
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 
 	pub fun SDL_QuitSubSystem(self, flags: SDL_InitFlags) {
 		let f = self.sdlQuitSubSystem
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(flags)
 	}
 
 	pub fun SDL_WasInit(self, flags: SDL_InitFlags) -> SDL_InitFlags {
 		let f = self.sdlWasInit
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(flags)
 	}
 
 	pub fun SDL_GetVersion(self) -> I32 {
 		let f = self.sdlGetVersion
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 
 	pub fun SDL_GetError(self) -> ?*U8 {
 		let f = self.sdlGetError
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 
 	pub fun SDL_ClearError(self) -> Bool {
 		let f = self.sdlClearError
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 
 	pub fun SDL_CreateWindow(self, title: ?*U8, w: I32, h: I32, flags: SDL_WindowFlags) -> ?*SDL_Window {
 		let f = self.sdlCreateWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(title, w, h, flags)
 	}
 
 	pub fun SDL_DestroyWindow(self, window: ?*SDL_Window) {
 		let f = self.sdlDestroyWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(window)
 	}
 
 	pub fun SDL_SetWindowTitle(self, window: ?*SDL_Window, title: ?*U8) -> Bool {
 		let f = self.sdlSetWindowTitle
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(window, title)
 	}
 
 	pub fun SDL_GetWindowSize(self, window: ?*SDL_Window, w: ?*I32, h: ?*I32) -> Bool {
 		let f = self.sdlGetWindowSize
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(window, w, h)
 	}
 
 	pub fun SDL_SetWindowSize(self, window: ?*SDL_Window, w: I32, h: I32) -> Bool {
 		let f = self.sdlSetWindowSize
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(window, w, h)
 	}
 
 	pub fun SDL_ShowWindow(self, window: ?*SDL_Window) -> Bool {
 		let f = self.sdlShowWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(window)
 	}
 
 	pub fun SDL_HideWindow(self, window: ?*SDL_Window) -> Bool {
 		let f = self.sdlHideWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(window)
 	}
 
 	pub fun SDL_PollEvent(self, event: ?*SDL_Event) -> Bool {
 		let f = self.sdlPollEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(event)
 	}
 
 	pub fun SDL_WaitEvent(self, event: ?*SDL_Event) -> Bool {
 		let f = self.sdlWaitEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(event)
 	}
 
 	pub fun SDL_WaitEventTimeout(self, event: ?*SDL_Event, timeoutMS: I32) -> Bool {
 		let f = self.sdlWaitEventTimeout
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(event, timeoutMS)
 	}
 
 	pub fun SDL_GetKeyboardState(self, numkeys: ?*I32) -> ?*Bool {
 		let f = self.sdlGetKeyboardState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(numkeys)
 	}
 
 	pub fun SDL_GetMouseState(self, x: ?*F32, y: ?*F32) -> SDL_MouseButtonFlags {
 		let f = self.sdlGetMouseState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(x, y)
 	}
 
 	pub fun SDL_GetModState(self) -> SDL_Keymod {
 		let f = self.sdlGetModState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 
 	pub fun SDL_CreateRenderer(self, window: ?*SDL_Window, name: ?*U8) -> ?*SDL_Renderer {
 		let f = self.sdlCreateRenderer
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(window, name)
 	}
 
 	pub fun SDL_DestroyRenderer(self, renderer: ?*SDL_Renderer) {
 		let f = self.sdlDestroyRenderer
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(renderer)
 	}
 
 	pub fun SDL_SetRenderDrawColor(self, renderer: ?*SDL_Renderer, r: U8, g: U8, b: U8, a: U8) -> Bool {
 		let f = self.sdlSetRenderDrawColor
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(renderer, r, g, b, a)
 	}
 
 	pub fun SDL_RenderClear(self, renderer: ?*SDL_Renderer) -> Bool {
 		let f = self.sdlRenderClear
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(renderer)
 	}
 
 	pub fun SDL_RenderPresent(self, renderer: ?*SDL_Renderer) -> Bool {
 		let f = self.sdlRenderPresent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(renderer)
 	}
 
 	pub fun SDL_RenderLine(self, renderer: ?*SDL_Renderer, x1: F32, y1: F32, x2: F32, y2: F32) -> Bool {
 		let f = self.sdlRenderLine
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(renderer, x1, y1, x2, y2)
 	}
 
 	pub fun SDL_RenderRect(self, renderer: ?*SDL_Renderer, rect: ?*SDL_FRect) -> Bool {
 		let f = self.sdlRenderRect
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(renderer, rect)
 	}
 
 	pub fun SDL_RenderFillRect(self, renderer: ?*SDL_Renderer, rect: ?*SDL_FRect) -> Bool {
 		let f = self.sdlRenderFillRect
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(renderer, rect)
 	}
 
 	pub fun SDL_RenderPoint(self, renderer: ?*SDL_Renderer, x: F32, y: F32) -> Bool {
 		let f = self.sdlRenderPoint
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(renderer, x, y)
 	}
 
 	pub fun SDL_DestroyTexture(self, texture: ?*SDL_Texture) {
 		let f = self.sdlDestroyTexture
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(texture)
 	}
 
 	pub fun SDL_OpenAudioDeviceStream(self, devid: SDL_AudioDeviceID, spec: ?*SDL_AudioSpec, callback: ?*ffi.CVoid, userdata: ?*ffi.CVoid) -> ?*SDL_AudioStream {
 		let f = self.sdlOpenAudioDeviceStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(devid, spec, callback, userdata)
 	}
 
 	pub fun SDL_PutAudioStreamData(self, stream: ?*SDL_AudioStream, buf: ?*ffi.CVoid, len: I32) -> Bool {
 		let f = self.sdlPutAudioStreamData
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(stream, buf, len)
 	}
 
 	pub fun SDL_ResumeAudioStreamDevice(self, stream: ?*SDL_AudioStream) -> Bool {
 		let f = self.sdlResumeAudioStreamDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(stream)
 	}
 
 	pub fun SDL_PauseAudioStreamDevice(self, stream: ?*SDL_AudioStream) -> Bool {
 		let f = self.sdlPauseAudioStreamDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(stream)
 	}
 
 	pub fun SDL_DestroyAudioStream(self, stream: ?*SDL_AudioStream) {
 		let f = self.sdlDestroyAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(stream)
 	}
 
 	pub fun SDL_GetTicks(self) -> U64 {
 		let f = self.sdlGetTicks
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 
 	pub fun SDL_GetTicksNS(self) -> U64 {
 		let f = self.sdlGetTicksNS
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 
 	pub fun SDL_Delay(self, ms: U32) {
 		let f = self.sdlDelay
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(ms)
 	}
 
 	pub fun SDL_DelayNS(self, ns: U64) {
 		let f = self.sdlDelayNS
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call(ns)
 	}
 
 	pub fun SDL_GetPerformanceCounter(self) -> U64 {
 		let f = self.sdlGetPerformanceCounter
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 
 	pub fun SDL_GetPerformanceFrequency(self) -> U64 {
 		let f = self.sdlGetPerformanceFrequency
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
 		unsafe f.Call()
 	}
 }

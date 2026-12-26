@@ -184,6 +184,7 @@ def Context {
 		match sffi.ToCString(title) {
 			.Some(ctitle) => {
 				defer {
+					// SAFETY: pointer was allocated by ToCString/TryAlloc and is freed once after C consumers finish.
 					unsafe alloc.Free(ctitle)
 				}
 				match self.state.api.SDL_CreateWindow(.Some(ctitle), width, height, flags) {
@@ -202,6 +203,7 @@ def Context {
 			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
 		}
 		var s = spec
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		match self.state.api.SDL_OpenAudioDeviceStream(deviceId, .Some(unsafe &s), .None, .None) {
 			.Some(stream) => .Ok(NewAudioStreamFromRaw(self.state.api, stream))
 			.None => .Err(SdlError.FromApi(self.state.api, "SDL_OpenAudioDeviceStream failed"))
@@ -213,6 +215,7 @@ def Context {
 	pub fun PollEvent(self) -> ?Event {
 		if !self.state.active { return .None }
 		var raw = ZeroEvent()
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		if self.state.api.SDL_PollEvent(.Some(unsafe &raw)) {
 			.Some(Event.FromRaw(raw))
 		} else {
@@ -227,6 +230,7 @@ def Context {
 			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
 		}
 		var raw = ZeroEvent()
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		if !self.state.api.SDL_WaitEvent(.Some(unsafe &raw)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_WaitEvent failed"))
 		}
@@ -238,6 +242,7 @@ def Context {
 	pub fun WaitEventTimeout(self, timeoutMs: I32) -> ?Event {
 		if !self.state.active { return .None }
 		var raw = ZeroEvent()
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		if self.state.api.SDL_WaitEventTimeout(.Some(unsafe &raw), timeoutMs) {
 			.Some(Event.FromRaw(raw))
 		} else {
@@ -250,6 +255,7 @@ def Context {
 	pub fun GetMouseState(self) -> MouseState {
 		var x: F32 = 0.0
 		var y: F32 = 0.0
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		let buttons = self.state.api.SDL_GetMouseState(.Some(unsafe &x), .Some(unsafe &y))
 		MouseState{ buttons: buttons; x: x; y: y }
 	}

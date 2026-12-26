@@ -88,6 +88,7 @@ def Window {
 		match sffi.ToCString(title) {
 			.Some(ctitle) => {
 				defer {
+					// SAFETY: pointer was allocated by ToCString/TryAlloc and is freed once after C consumers finish.
 					unsafe alloc.Free(ctitle)
 				}
 				if !self.state.api.SDL_SetWindowTitle(.Some(ptr), .Some(ctitle)) {
@@ -108,6 +109,7 @@ def Window {
 		}
 		var w: I32 = 0
 		var h: I32 = 0
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		let ok = self.state.api.SDL_GetWindowSize(.Some(ptr), .Some(unsafe &w), .Some(unsafe &h))
 		if !ok {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_GetWindowSize failed"))
@@ -173,6 +175,7 @@ def Window {
 			match sffi.ToCString(driverName) {
 				.Some(cname) => {
 					defer {
+						// SAFETY: pointer was allocated by ToCString/TryAlloc and is freed once after C consumers finish.
 						unsafe alloc.Free(cname)
 					}
 					match self.state.api.SDL_CreateRenderer(.Some(ptr), .Some(cname)) {
@@ -295,6 +298,7 @@ def Renderer {
 			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
 		}
 		var r = rect
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		if !self.state.api.SDL_RenderRect(.Some(ptr), .Some(unsafe &r)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderRect failed"))
 		}
@@ -309,6 +313,7 @@ def Renderer {
 			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
 		}
 		var r = rect
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		if !self.state.api.SDL_RenderFillRect(.Some(ptr), .Some(unsafe &r)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderFillRect failed"))
 		}
