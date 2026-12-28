@@ -76,11 +76,7 @@ pub fun ReadLastErrorMessage(api: ^Api, fallback: String) -> String {
 		.Some(ptr) => {
 			// SAFETY: pointer is a non-null NUL-terminated C string returned by the native library for this scope.
 			let msg = unsafe sffi.StringFromC(ptr)
-			if msg == "" {
-				fallback
-			} else {
-				msg
-			}
+			if msg == "" { fallback } else { msg }
 		}
 		.None => fallback
 	}

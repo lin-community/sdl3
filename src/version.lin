@@ -17,7 +17,9 @@ pub fun EncodeVersion(major: I32, minor: I32, micro: I32) -> I32 {
 
 /// Decodes an SDL3 packed integer version (`SDL_GetVersion()`) into a `Version`.
 pub fun DecodeVersion(packed: I32) -> Version {
-	if packed <= 0 { return Version{ major: 0; minor: 0; micro: 0 } }
+	if packed <= 0 {
+		return Version{ major: 0; minor: 0; micro: 0 }
+	}
 	let major = packed / 1000000
 	let minor = packed / 1000 % 1000
 	let micro = packed % 1000
@@ -40,7 +42,9 @@ fun DigitStr(d: I64) -> String {
 }
 
 fun I32ToDecString(n: I32) -> String {
-	if n == 0 { return "0" }
+	if n == 0 {
+		return "0"
+	}
 	var v = n as I64
 	var neg = false
 	if v < 0 {
@@ -52,11 +56,7 @@ fun I32ToDecString(n: I32) -> String {
 		digits = DigitStr(v % 10) + digits
 		v = v / 10
 	}
-	if neg {
-		"-" + digits
-	} else {
-		digits
-	}
+	if neg { "-" + digits } else { digits }
 }
 
 def Version {

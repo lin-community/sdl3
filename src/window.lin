@@ -1,7 +1,6 @@
 //! Idiomatic `Window`, `Renderer`, and `Texture` wrappers designed for `defer`-based cleanup.
 
-import core.ffi
-import std.alloc
+import core.alloc
 import std.ffi as sffi
 
 struct WindowState {

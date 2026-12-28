@@ -405,7 +405,9 @@ fun TestConcurrentDefaultLoader(t: ^testing.Test) {
 
 @Test
 fun TestLoadLibraryFromEmptyPathUsesFreshHandle(t: ^testing.Test) {
-	if !IsAvailable() { return }
+	if !IsAvailable() {
+		return
+	}
 	let before = LoadedLibraryPath()
 	match LoadLibraryFrom("") {
 		.Ok(_) => {}

@@ -58,7 +58,9 @@ def AudioStream {
 		if len < 0 {
 			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "audio buffer length cannot be negative"))
 		}
-		if len == 0 { return .Ok(.()) }
+		if len == 0 {
+			return .Ok(.())
+		}
 		if !self.state.api.SDL_PutAudioStreamData(.Some(ptr), .Some(buf), len) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_PutAudioStreamData failed"))
 		}
@@ -69,7 +71,9 @@ def AudioStream {
 
 	pub fun PutData(self, data: List[U8]) -> Unit ! SdlError {
 		let n = data.Len()
-		if n == 0 { return .Ok(.()) }
+		if n == 0 {
+			return .Ok(.())
+		}
 		let ptr = match self.state.ptr {
 			.Some(p) => p
 			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))

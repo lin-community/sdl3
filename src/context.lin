@@ -1,7 +1,6 @@
 //! High-level SDL3 `Context`, initialization, events, input, and timer entry points.
 
-import core.ffi
-import std.alloc
+import core.alloc
 import std.ffi as sffi
 
 struct ContextState {
@@ -213,7 +212,9 @@ def Context {
 	/// Polls for currently pending events, returning `.Some(event)` if available.
 
 	pub fun PollEvent(self) -> ?Event {
-		if !self.state.active { return .None }
+		if !self.state.active {
+			return .None
+		}
 		var raw = ZeroEvent()
 		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		if self.state.api.SDL_PollEvent(.Some(unsafe &raw)) {
@@ -240,7 +241,9 @@ def Context {
 	/// Waits up to `timeoutMs` milliseconds for the next available event.
 
 	pub fun WaitEventTimeout(self, timeoutMs: I32) -> ?Event {
-		if !self.state.active { return .None }
+		if !self.state.active {
+			return .None
+		}
 		var raw = ZeroEvent()
 		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
 		if self.state.api.SDL_WaitEventTimeout(.Some(unsafe &raw), timeoutMs) {
