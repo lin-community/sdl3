@@ -1,0 +1,39 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+@Bench
+fun BenchCandidateLibraryPaths(b: ^testing.Bench) {
+	b.Iter { =>
+		let paths = CandidateLibraryPaths("")
+		b.Keep(paths.Len())
+	}
+}
+
+@Bench
+fun BenchEncodeDecodeVersion(b: ^testing.Bench) {
+	let majors: List[I32] = [3i32, 3i32, 2i32, 4i32]
+	let minors: List[I32] = [2i32, 1i32, 30i32, 0i32]
+	let micros: List[I32] = [8i32, 6i32, 12i32, 1i32]
+	let state: List[I64] = [0]
+	b.Iter { =>
+		let i = state[0] & 3
+		state[0] = state[0] + 1
+		let packed = EncodeVersion(majors[i], minors[i], micros[i])
+		let dec = DecodeVersion(packed)
+		b.Keep((dec.major + dec.minor + dec.micro) as I64)
+	}
+}
+
+@Bench
+fun BenchColorAndRect(b: ^testing.Bench) {
+	let state: List[I64] = [0]
+	b.Iter { =>
+		let x = (state[0] & 255) as U8
+		state[0] = state[0] + 1
+		let c1 = ColorRgba(x, 128u8, 255u8, 200u8)
+		let c2 = ColorRgb(x, 64u8, 32u8)
+		let r = Rect(x as F32, 10.0f32, 320.0f32, 240.0f32)
+		b.Keep(c1.a as I64 + c2.b as I64 + r.w as I64)
+	}
+}
