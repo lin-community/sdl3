@@ -1,0 +1,115 @@
+//! Dynamically loaded SDL3 events, keyboard, IME text input, mouse, gamepad, and clipboard symbols.
+
+import core.ffi
+import dynload
+
+/// Function pointer table for SDL3 events, input devices, IME, gamepads, and clipboard APIs.
+pub struct InputApi {
+	sdlPollEvent: ffi.CFunc[(?*SDL_Event) -> Bool]
+	sdlWaitEvent: ffi.CFunc[(?*SDL_Event) -> Bool]
+	sdlWaitEventTimeout: ffi.CFunc[(?*SDL_Event, I32) -> Bool]
+	sdlPushEvent: ffi.CFunc[(?*SDL_Event) -> Bool]
+	sdlPumpEvents: ffi.CFunc[() -> Unit]
+	sdlFlushEvent: ffi.CFunc[(U32) -> Unit]
+	sdlHasEvent: ffi.CFunc[(U32) -> Bool]
+	sdlGetKeyboardState: ffi.CFunc[(?*I32) -> ?*Bool]
+	sdlGetModState: ffi.CFunc[() -> SDL_Keymod]
+	sdlGetKeyName: ffi.CFunc[(SDL_Keycode) -> ?*U8]
+	sdlGetScancodeName: ffi.CFunc[(SDL_Scancode) -> ?*U8]
+	sdlStartTextInput: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlStopTextInput: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlTextInputActive: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlSetTextInputArea: ffi.CFunc[(?*SDL_Window, ?*SDL_Rect, I32) -> Bool]
+	sdlGetMouseState: ffi.CFunc[(?*F32, ?*F32) -> SDL_MouseButtonFlags]
+	sdlGetRelativeMouseState: ffi.CFunc[(?*F32, ?*F32) -> SDL_MouseButtonFlags]
+	sdlGetGlobalMouseState: ffi.CFunc[(?*F32, ?*F32) -> SDL_MouseButtonFlags]
+	sdlWarpMouseInWindow: ffi.CFunc[(?*SDL_Window, F32, F32) -> Unit]
+	sdlShowCursor: ffi.CFunc[() -> Bool]
+	sdlHideCursor: ffi.CFunc[() -> Bool]
+	sdlCursorVisible: ffi.CFunc[() -> Bool]
+	sdlSetWindowRelativeMouseMode: ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+	sdlGetWindowRelativeMouseMode: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlOpenGamepad: ffi.CFunc[(SDL_JoystickID) -> ?*SDL_Gamepad]
+	sdlCloseGamepad: ffi.CFunc[(?*SDL_Gamepad) -> Unit]
+	sdlGetGamepadName: ffi.CFunc[(?*SDL_Gamepad) -> ?*U8]
+	sdlGetGamepadButton: ffi.CFunc[(?*SDL_Gamepad, SDL_GamepadButton) -> Bool]
+	sdlGetGamepadAxis: ffi.CFunc[(?*SDL_Gamepad, SDL_GamepadAxis) -> I16]
+	sdlGamepadConnected: ffi.CFunc[(?*SDL_Gamepad) -> Bool]
+	sdlGetGamepads: ffi.CFunc[(?*I32) -> ?*SDL_JoystickID]
+	sdlHasClipboardText: ffi.CFunc[() -> Bool]
+	sdlGetClipboardText: ffi.CFunc[() -> ?*U8]
+	sdlSetClipboardText: ffi.CFunc[(?*U8) -> Bool]
+}
+
+fun LoadInputApi(handle: dynload.DynHandle) -> InputApi ! dynload.DynError {
+	let p0 = try RequireDynSym(handle, "SDL_PollEvent")
+	let p1 = try RequireDynSym(handle, "SDL_WaitEvent")
+	let p2 = try RequireDynSym(handle, "SDL_WaitEventTimeout")
+	let p3 = try RequireDynSym(handle, "SDL_PushEvent")
+	let p4 = try RequireDynSym(handle, "SDL_PumpEvents")
+	let p5 = try RequireDynSym(handle, "SDL_FlushEvent")
+	let p6 = try RequireDynSym(handle, "SDL_HasEvent")
+	let p7 = try RequireDynSym(handle, "SDL_GetKeyboardState")
+	let p8 = try RequireDynSym(handle, "SDL_GetModState")
+	let p9 = try RequireDynSym(handle, "SDL_GetKeyName")
+	let p10 = try RequireDynSym(handle, "SDL_GetScancodeName")
+	let p11 = try RequireDynSym(handle, "SDL_StartTextInput")
+	let p12 = try RequireDynSym(handle, "SDL_StopTextInput")
+	let p13 = try RequireDynSym(handle, "SDL_TextInputActive")
+	let p14 = try RequireDynSym(handle, "SDL_SetTextInputArea")
+	let p15 = try RequireDynSym(handle, "SDL_GetMouseState")
+	let p16 = try RequireDynSym(handle, "SDL_GetRelativeMouseState")
+	let p17 = try RequireDynSym(handle, "SDL_GetGlobalMouseState")
+	let p18 = try RequireDynSym(handle, "SDL_WarpMouseInWindow")
+	let p19 = try RequireDynSym(handle, "SDL_ShowCursor")
+	let p20 = try RequireDynSym(handle, "SDL_HideCursor")
+	let p21 = try RequireDynSym(handle, "SDL_CursorVisible")
+	let p22 = try RequireDynSym(handle, "SDL_SetWindowRelativeMouseMode")
+	let p23 = try RequireDynSym(handle, "SDL_GetWindowRelativeMouseMode")
+	let p24 = try RequireDynSym(handle, "SDL_OpenGamepad")
+	let p25 = try RequireDynSym(handle, "SDL_CloseGamepad")
+	let p26 = try RequireDynSym(handle, "SDL_GetGamepadName")
+	let p27 = try RequireDynSym(handle, "SDL_GetGamepadButton")
+	let p28 = try RequireDynSym(handle, "SDL_GetGamepadAxis")
+	let p29 = try RequireDynSym(handle, "SDL_GamepadConnected")
+	let p30 = try RequireDynSym(handle, "SDL_GetGamepads")
+	let p31 = try RequireDynSym(handle, "SDL_HasClipboardText")
+	let p32 = try RequireDynSym(handle, "SDL_GetClipboardText")
+	let p33 = try RequireDynSym(handle, "SDL_SetClipboardText")
+	.Ok(InputApi{
+		sdlPollEvent: p0 as ffi.CFunc[(?*SDL_Event) -> Bool]
+		sdlWaitEvent: p1 as ffi.CFunc[(?*SDL_Event) -> Bool]
+		sdlWaitEventTimeout: p2 as ffi.CFunc[(?*SDL_Event, I32) -> Bool]
+		sdlPushEvent: p3 as ffi.CFunc[(?*SDL_Event) -> Bool]
+		sdlPumpEvents: p4 as ffi.CFunc[() -> Unit]
+		sdlFlushEvent: p5 as ffi.CFunc[(U32) -> Unit]
+		sdlHasEvent: p6 as ffi.CFunc[(U32) -> Bool]
+		sdlGetKeyboardState: p7 as ffi.CFunc[(?*I32) -> ?*Bool]
+		sdlGetModState: p8 as ffi.CFunc[() -> SDL_Keymod]
+		sdlGetKeyName: p9 as ffi.CFunc[(SDL_Keycode) -> ?*U8]
+		sdlGetScancodeName: p10 as ffi.CFunc[(SDL_Scancode) -> ?*U8]
+		sdlStartTextInput: p11 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlStopTextInput: p12 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlTextInputActive: p13 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlSetTextInputArea: p14 as ffi.CFunc[(?*SDL_Window, ?*SDL_Rect, I32) -> Bool]
+		sdlGetMouseState: p15 as ffi.CFunc[(?*F32, ?*F32) -> SDL_MouseButtonFlags]
+		sdlGetRelativeMouseState: p16 as ffi.CFunc[(?*F32, ?*F32) -> SDL_MouseButtonFlags]
+		sdlGetGlobalMouseState: p17 as ffi.CFunc[(?*F32, ?*F32) -> SDL_MouseButtonFlags]
+		sdlWarpMouseInWindow: p18 as ffi.CFunc[(?*SDL_Window, F32, F32) -> Unit]
+		sdlShowCursor: p19 as ffi.CFunc[() -> Bool]
+		sdlHideCursor: p20 as ffi.CFunc[() -> Bool]
+		sdlCursorVisible: p21 as ffi.CFunc[() -> Bool]
+		sdlSetWindowRelativeMouseMode: p22 as ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+		sdlGetWindowRelativeMouseMode: p23 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlOpenGamepad: p24 as ffi.CFunc[(SDL_JoystickID) -> ?*SDL_Gamepad]
+		sdlCloseGamepad: p25 as ffi.CFunc[(?*SDL_Gamepad) -> Unit]
+		sdlGetGamepadName: p26 as ffi.CFunc[(?*SDL_Gamepad) -> ?*U8]
+		sdlGetGamepadButton: p27 as ffi.CFunc[(?*SDL_Gamepad, SDL_GamepadButton) -> Bool]
+		sdlGetGamepadAxis: p28 as ffi.CFunc[(?*SDL_Gamepad, SDL_GamepadAxis) -> I16]
+		sdlGamepadConnected: p29 as ffi.CFunc[(?*SDL_Gamepad) -> Bool]
+		sdlGetGamepads: p30 as ffi.CFunc[(?*I32) -> ?*SDL_JoystickID]
+		sdlHasClipboardText: p31 as ffi.CFunc[() -> Bool]
+		sdlGetClipboardText: p32 as ffi.CFunc[() -> ?*U8]
+		sdlSetClipboardText: p33 as ffi.CFunc[(?*U8) -> Bool]
+	})
+}

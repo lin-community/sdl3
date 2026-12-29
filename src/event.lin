@@ -1,6 +1,7 @@
 //! Safe ergonomic wrapper around the 128-byte `SDL_Event` C union.
 
 import core.mem
+import std.ffi as sffi
 
 /// High-level wrapper around an `SDL_Event` union value.
 pub struct Event {
@@ -51,6 +52,14 @@ pub fun EventTypeName(eventType: U32) -> String {
 		1616 => "SDL_EVENT_GAMEPAD_AXIS_MOTION"
 		1617 => "SDL_EVENT_GAMEPAD_BUTTON_DOWN"
 		1618 => "SDL_EVENT_GAMEPAD_BUTTON_UP"
+		1619 => "SDL_EVENT_GAMEPAD_ADDED"
+		1620 => "SDL_EVENT_GAMEPAD_REMOVED"
+		2304 => "SDL_EVENT_CLIPBOARD_UPDATE"
+		4096 => "SDL_EVENT_DROP_FILE"
+		4097 => "SDL_EVENT_DROP_TEXT"
+		4098 => "SDL_EVENT_DROP_BEGIN"
+		4099 => "SDL_EVENT_DROP_COMPLETE"
+		4100 => "SDL_EVENT_DROP_POSITION"
 		32768 => "SDL_EVENT_USER"
 		65535 => "SDL_EVENT_LAST"
 		_ => "SDL_EVENT_UNKNOWN"
@@ -64,20 +73,17 @@ def Event {
 	}
 
 	/// Returns an empty zero-initialized `Event`.
-
 	pub fun Empty() -> Event {
 		Event{ raw: ZeroEvent() }
 	}
 
 	/// Returns the `SDL_EventType` discriminant (`type` field).
-
 	pub fun Type(self) -> U32 {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.type_
 	}
 
 	/// Returns the event timestamp in nanoseconds.
-
 	pub fun Timestamp(self) -> U64 {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		let common = unsafe self.raw.common
@@ -85,98 +91,186 @@ def Event {
 	}
 
 	/// Returns `true` if this is `SDL_EVENT_QUIT`.
-
 	pub fun IsQuit(self) -> Bool {
 		self.Type() == SDL_EVENT_QUIT as U32
 	}
 
 	/// Returns `true` if this is `SDL_EVENT_KEY_DOWN`.
-
 	pub fun IsKeyDown(self) -> Bool {
 		self.Type() == SDL_EVENT_KEY_DOWN as U32
 	}
 
 	/// Returns `true` if this is `SDL_EVENT_KEY_UP`.
-
 	pub fun IsKeyUp(self) -> Bool {
 		self.Type() == SDL_EVENT_KEY_UP as U32
 	}
 
-	/// Returns `true` if this is `SDL_EVENT_MOUSE_MOTION`.
+	/// Returns `true` if this is `SDL_EVENT_TEXT_INPUT`.
+	pub fun IsTextInput(self) -> Bool {
+		self.Type() == SDL_EVENT_TEXT_INPUT as U32
+	}
 
+	/// Returns `true` if this is `SDL_EVENT_TEXT_EDITING`.
+	pub fun IsTextEditing(self) -> Bool {
+		self.Type() == SDL_EVENT_TEXT_EDITING as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_MOUSE_MOTION`.
 	pub fun IsMouseMotion(self) -> Bool {
 		self.Type() == SDL_EVENT_MOUSE_MOTION as U32
 	}
 
 	/// Returns `true` if this is `SDL_EVENT_MOUSE_BUTTON_DOWN`.
-
 	pub fun IsMouseButtonDown(self) -> Bool {
 		self.Type() == SDL_EVENT_MOUSE_BUTTON_DOWN as U32
 	}
 
 	/// Returns `true` if this is `SDL_EVENT_MOUSE_BUTTON_UP`.
-
 	pub fun IsMouseButtonUp(self) -> Bool {
 		self.Type() == SDL_EVENT_MOUSE_BUTTON_UP as U32
 	}
 
 	/// Returns `true` if this is `SDL_EVENT_MOUSE_WHEEL`.
-
 	pub fun IsMouseWheel(self) -> Bool {
 		self.Type() == SDL_EVENT_MOUSE_WHEEL as U32
 	}
 
-	/// Returns `true` if this is any window event (`0x200..=0x2FF`).
+	/// Returns `true` if this is `SDL_EVENT_GAMEPAD_AXIS_MOTION`.
+	pub fun IsGamepadAxisMotion(self) -> Bool {
+		self.Type() == SDL_EVENT_GAMEPAD_AXIS_MOTION as U32
+	}
 
+	/// Returns `true` if this is `SDL_EVENT_GAMEPAD_BUTTON_DOWN`.
+	pub fun IsGamepadButtonDown(self) -> Bool {
+		self.Type() == SDL_EVENT_GAMEPAD_BUTTON_DOWN as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_GAMEPAD_BUTTON_UP`.
+	pub fun IsGamepadButtonUp(self) -> Bool {
+		self.Type() == SDL_EVENT_GAMEPAD_BUTTON_UP as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_DROP_FILE`.
+	pub fun IsDropFile(self) -> Bool {
+		self.Type() == SDL_EVENT_DROP_FILE as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_DROP_TEXT`.
+	pub fun IsDropText(self) -> Bool {
+		self.Type() == SDL_EVENT_DROP_TEXT as U32
+	}
+
+	/// Returns `true` if this is `SDL_EVENT_DROP_COMPLETE`.
+	pub fun IsDropComplete(self) -> Bool {
+		self.Type() == SDL_EVENT_DROP_COMPLETE as U32
+	}
+
+	/// Returns `true` if this is any window event (`0x200..=0x2FF`).
 	pub fun IsWindowEvent(self) -> Bool {
 		let t = self.Type()
 		t >= 0x200 && t <= 0x2FF
 	}
 
 	/// Interprets the union payload as `SDL_CommonEvent`.
-
 	pub fun AsCommon(self) -> SDL_CommonEvent {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.common
 	}
 
 	/// Interprets the union payload as `SDL_WindowEvent`.
-
 	pub fun AsWindow(self) -> SDL_WindowEvent {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.window
 	}
 
 	/// Interprets the union payload as `SDL_KeyboardEvent`.
-
 	pub fun AsKey(self) -> SDL_KeyboardEvent {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.key
 	}
 
-	/// Interprets the union payload as `SDL_MouseMotionEvent`.
+	/// Interprets the union payload as `SDL_TextEditingEvent`.
+	pub fun AsTextEditing(self) -> SDL_TextEditingEvent {
+		// SAFETY: caller ensures the SDL_Event union matches SDL_EVENT_TEXT_EDITING.
+		unsafe self.raw.edit
+	}
 
+	/// Interprets the union payload as `SDL_TextInputEvent`.
+	pub fun AsTextInput(self) -> SDL_TextInputEvent {
+		// SAFETY: caller ensures the SDL_Event union matches SDL_EVENT_TEXT_INPUT.
+		unsafe self.raw.text
+	}
+
+	/// Reads the UTF-8 text pointer from a `SDL_EVENT_TEXT_INPUT` event, or `""` if null.
+	pub fun TextInputValue(self) -> String {
+		match self.AsTextInput().text {
+			.Some(p) => {
+				// SAFETY: SDL_TextInputEvent.text points to a valid NUL-terminated UTF-8 string owned by SDL's event queue.
+				unsafe sffi.StringFromC(p)
+			}
+			.None => ""
+		}
+	}
+
+	/// Interprets the union payload as `SDL_MouseMotionEvent`.
 	pub fun AsMouseMotion(self) -> SDL_MouseMotionEvent {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.motion
 	}
 
 	/// Interprets the union payload as `SDL_MouseButtonEvent`.
-
 	pub fun AsMouseButton(self) -> SDL_MouseButtonEvent {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.button
 	}
 
 	/// Interprets the union payload as `SDL_MouseWheelEvent`.
-
 	pub fun AsMouseWheel(self) -> SDL_MouseWheelEvent {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.wheel
 	}
 
-	/// Interprets the union payload as `SDL_QuitEvent`.
+	/// Interprets the union payload as `SDL_GamepadAxisEvent`.
+	pub fun AsGamepadAxis(self) -> SDL_GamepadAxisEvent {
+		// SAFETY: caller ensures the SDL_Event union matches SDL_EVENT_GAMEPAD_AXIS_MOTION.
+		unsafe self.raw.gaxis
+	}
 
+	/// Interprets the union payload as `SDL_GamepadButtonEvent`.
+	pub fun AsGamepadButton(self) -> SDL_GamepadButtonEvent {
+		// SAFETY: caller ensures the SDL_Event union matches a gamepad button event.
+		unsafe self.raw.gbutton
+	}
+
+	/// Interprets the union payload as `SDL_DropEvent`.
+	pub fun AsDrop(self) -> SDL_DropEvent {
+		// SAFETY: caller ensures the SDL_Event union matches a drop event.
+		unsafe self.raw.drop
+	}
+
+	/// Reads the `data` path/text pointer from a drop event, or `""` if null.
+	pub fun DropData(self) -> String {
+		match self.AsDrop().data {
+			.Some(p) => {
+				// SAFETY: SDL_DropEvent.data points to a valid NUL-terminated UTF-8 string owned by SDL's event queue.
+				unsafe sffi.StringFromC(p)
+			}
+			.None => ""
+		}
+	}
+
+	/// Reads the `source` pointer from a drop event, or `""` if null.
+	pub fun DropSource(self) -> String {
+		match self.AsDrop().source {
+			.Some(p) => {
+				// SAFETY: SDL_DropEvent.source points to a valid NUL-terminated UTF-8 string owned by SDL's event queue.
+				unsafe sffi.StringFromC(p)
+			}
+			.None => ""
+		}
+	}
+
+	/// Interprets the union payload as `SDL_QuitEvent`.
 	pub fun AsQuit(self) -> SDL_QuitEvent {
 		// SAFETY: caller ensures the SDL_Event union matches the requested event variant (or reads the common header).
 		unsafe self.raw.quit

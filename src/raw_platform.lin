@@ -1,0 +1,61 @@
+//! Dynamically loaded SDL3 timer, performance counter, message box, Vulkan, and Metal symbols.
+
+import core.ffi
+import dynload
+
+/// Function pointer table for SDL3 timers, message boxes, Vulkan, and Metal hooks.
+pub struct PlatformApi {
+	sdlGetTicks: ffi.CFunc[() -> U64]
+	sdlGetTicksNS: ffi.CFunc[() -> U64]
+	sdlGetPerformanceCounter: ffi.CFunc[() -> U64]
+	sdlGetPerformanceFrequency: ffi.CFunc[() -> U64]
+	sdlDelay: ffi.CFunc[(U32) -> Unit]
+	sdlDelayNS: ffi.CFunc[(U64) -> Unit]
+	sdlShowSimpleMessageBox: ffi.CFunc[(SDL_MessageBoxFlags, ?*U8, ?*U8, ?*SDL_Window) -> Bool]
+	sdlVulkanLoadLibrary: ffi.CFunc[(?*U8) -> Bool]
+	sdlVulkanUnloadLibrary: ffi.CFunc[() -> Unit]
+	sdlVulkanGetVkGetInstanceProcAddr: ffi.CFunc[() -> ?*ffi.CVoid]
+	sdlVulkanGetInstanceExtensions: ffi.CFunc[(?*U32) -> ?*?*U8]
+	sdlVulkanCreateSurface: ffi.CFunc[(?*SDL_Window, ?*ffi.CVoid, ?*ffi.CVoid, ?*U64) -> Bool]
+	sdlVulkanDestroySurface: ffi.CFunc[(?*ffi.CVoid, U64, ?*ffi.CVoid) -> Unit]
+	sdlMetalCreateView: ffi.CFunc[(?*SDL_Window) -> ?*ffi.CVoid]
+	sdlMetalDestroyView: ffi.CFunc[(?*ffi.CVoid) -> Unit]
+	sdlMetalGetLayer: ffi.CFunc[(?*ffi.CVoid) -> ?*ffi.CVoid]
+}
+
+fun LoadPlatformApi(handle: dynload.DynHandle) -> PlatformApi ! dynload.DynError {
+	let p0 = try RequireDynSym(handle, "SDL_GetTicks")
+	let p1 = try RequireDynSym(handle, "SDL_GetTicksNS")
+	let p2 = try RequireDynSym(handle, "SDL_GetPerformanceCounter")
+	let p3 = try RequireDynSym(handle, "SDL_GetPerformanceFrequency")
+	let p4 = try RequireDynSym(handle, "SDL_Delay")
+	let p5 = try RequireDynSym(handle, "SDL_DelayNS")
+	let p6 = try RequireDynSym(handle, "SDL_ShowSimpleMessageBox")
+	let p7 = try RequireDynSym(handle, "SDL_Vulkan_LoadLibrary")
+	let p8 = try RequireDynSym(handle, "SDL_Vulkan_UnloadLibrary")
+	let p9 = try RequireDynSym(handle, "SDL_Vulkan_GetVkGetInstanceProcAddr")
+	let p10 = try RequireDynSym(handle, "SDL_Vulkan_GetInstanceExtensions")
+	let p11 = try RequireDynSym(handle, "SDL_Vulkan_CreateSurface")
+	let p12 = try RequireDynSym(handle, "SDL_Vulkan_DestroySurface")
+	let p13 = try RequireDynSym(handle, "SDL_Metal_CreateView")
+	let p14 = try RequireDynSym(handle, "SDL_Metal_DestroyView")
+	let p15 = try RequireDynSym(handle, "SDL_Metal_GetLayer")
+	.Ok(PlatformApi{
+		sdlGetTicks: p0 as ffi.CFunc[() -> U64]
+		sdlGetTicksNS: p1 as ffi.CFunc[() -> U64]
+		sdlGetPerformanceCounter: p2 as ffi.CFunc[() -> U64]
+		sdlGetPerformanceFrequency: p3 as ffi.CFunc[() -> U64]
+		sdlDelay: p4 as ffi.CFunc[(U32) -> Unit]
+		sdlDelayNS: p5 as ffi.CFunc[(U64) -> Unit]
+		sdlShowSimpleMessageBox: p6 as ffi.CFunc[(SDL_MessageBoxFlags, ?*U8, ?*U8, ?*SDL_Window) -> Bool]
+		sdlVulkanLoadLibrary: p7 as ffi.CFunc[(?*U8) -> Bool]
+		sdlVulkanUnloadLibrary: p8 as ffi.CFunc[() -> Unit]
+		sdlVulkanGetVkGetInstanceProcAddr: p9 as ffi.CFunc[() -> ?*ffi.CVoid]
+		sdlVulkanGetInstanceExtensions: p10 as ffi.CFunc[(?*U32) -> ?*?*U8]
+		sdlVulkanCreateSurface: p11 as ffi.CFunc[(?*SDL_Window, ?*ffi.CVoid, ?*ffi.CVoid, ?*U64) -> Bool]
+		sdlVulkanDestroySurface: p12 as ffi.CFunc[(?*ffi.CVoid, U64, ?*ffi.CVoid) -> Unit]
+		sdlMetalCreateView: p13 as ffi.CFunc[(?*SDL_Window) -> ?*ffi.CVoid]
+		sdlMetalDestroyView: p14 as ffi.CFunc[(?*ffi.CVoid) -> Unit]
+		sdlMetalGetLayer: p15 as ffi.CFunc[(?*ffi.CVoid) -> ?*ffi.CVoid]
+	})
+}

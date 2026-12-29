@@ -1,0 +1,611 @@
+@file:When(BuildTarget.IS_TEST)
+
+import core.ffi
+import std.os
+import std.testing
+
+fun RequireMockLib(t: ^testing.Test) -> String {
+	match os.LookupEnv("LIN_SDL3_LIB") {
+		.Some(p) => {
+			if p == "" {
+				return ""
+			}
+			_ = t
+			p
+		}
+		.None => ""
+	}
+}
+
+@Test
+fun TestEndToEndMockCoreHintsAndProperties(t: ^testing.Test) {
+	let lib = RequireMockLib(t)
+	if lib == "" {
+		return
+	}
+	let ctx = match InitWithLibrary(lib, (SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD) as U32) {
+		.Ok(c) => c
+		.Err(e) => {
+			t.Fail("InitWithLibrary failed: " + e.ToString())
+			return
+		}
+	}
+	defer ctx.Quit()
+
+	t.Assert(ctx.IsActive())
+	t.Assert((ctx.WasInit(SDL_INIT_VIDEO as U32) & (SDL_INIT_VIDEO as U32)) != 0 as U32)
+	t.Equal(ctx.Version().ToString(), "3.2.8")
+	t.Equal(ctx.Revision(), "SDL-3.2.8-testmock")
+	t.Equal(ctx.Platform(), "macOS")
+
+	// Error roundtrip including '%' printf escaping
+	_ = ctx.ClearError()
+	t.Equal(ctx.LastError(), "")
+	match ctx.SetError("rate 100% failed") {
+		.Ok(ret) => t.Assert(!ret)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	t.Equal(ctx.LastError(), "rate 100% failed")
+	_ = ctx.ClearError()
+
+	// Hints priority & boolean roundtrip
+	ctx.ResetHints()
+	match ctx.SetHintWithPriority("SDL_VIDEO_DRIVER", "cocoa", SDL_HINT_NORMAL) {
+		.Ok(ok) => t.Assert(ok)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match ctx.SetHintWithPriority("SDL_VIDEO_DRIVER", "x11", SDL_HINT_DEFAULT) {
+		.Ok(ok) => t.Assert(!ok)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match ctx.GetHint("SDL_VIDEO_DRIVER") {
+		.Ok(v) => t.Equal(v, "cocoa")
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match ctx.SetHint("LIN_TEST_FLAG", "true") {
+		.Ok(ok) => t.Assert(ok)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match ctx.GetHintBoolean("LIN_TEST_FLAG", false) {
+		.Ok(b) => t.Assert(b)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	ctx.ResetHints()
+	match ctx.GetHintBoolean("LIN_TEST_FLAG", false) {
+		.Ok(b) => t.Assert(!b)
+		.Err(e) => t.Fail(e.ToString())
+	}
+
+	// Properties roundtrip
+	let props = match ctx.CreateProperties() {
+		.Ok(p) => p
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer props.Destroy()
+	t.Assert(props.IsValid())
+	t.Assert(props.Id() > 0 as U32)
+
+	match props.SetString("app.name", "lin-sdl3-smoke") {
+		.Ok(_) => {}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.SetNumber("app.build", 2026) {
+		.Ok(_) => {}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.SetBoolean("app.debug", true) {
+		.Ok(_) => {}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.Has("app.name") {
+		.Ok(h) => t.Assert(h)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.GetString("app.name", "") {
+		.Ok(s) => t.Equal(s, "lin-sdl3-smoke")
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.GetNumber("app.build", -1) {
+		.Ok(n) => t.Equal(n, 2026)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.GetBoolean("app.debug", false) {
+		.Ok(b) => t.Assert(b)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.Clear("app.name") {
+		.Ok(_) => {}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.Has("app.name") {
+		.Ok(h) => t.Assert(!h)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match props.GetString("app.name", "fallback") {
+		.Ok(s) => t.Equal(s, "fallback")
+		.Err(e) => t.Fail(e.ToString())
+	}
+}
+
+@Test
+fun TestEndToEndMockWindowAndDisplays(t: ^testing.Test) {
+	let lib = RequireMockLib(t)
+	if lib == "" {
+		return
+	}
+	let ctx = match InitWithLibrary(lib, (SDL_INIT_VIDEO | SDL_INIT_EVENTS) as U32) {
+		.Ok(c) => c
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer ctx.Quit()
+
+	let displays = ctx.GetDisplays()
+	t.Equal(displays.Len(), 2)
+	t.Equal(ctx.GetPrimaryDisplay(), 1 as U32)
+	match ctx.GetDisplayInfo(1 as U32) {
+		.Ok(info) => {
+			t.Equal(info.name, "Built-in Retina Display")
+			t.Equal(info.bounds.w, 2560)
+			t.Equal(info.bounds.h, 1440)
+			t.Equal(info.usableBounds.y, 24)
+			t.Equal(info.contentScale, 2.0 as F32)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+
+	let win = match ctx.CreateWindow("Initial", 640, 480, SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_RESIZABLE) {
+		.Ok(w) => w
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer win.Destroy()
+
+	match win.Id() {
+		.Ok(id) => t.Assert(id > 0 as U32)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match win.GetTitle() {
+		.Ok(title) => t.Equal(title, "Initial")
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.SetTitle("Updated Title")
+	match win.GetTitle() {
+		.Ok(title) => t.Equal(title, "Updated Title")
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match win.GetSizeInPixels() {
+		.Ok(px) => {
+			t.Equal(px.width, 1280)
+			t.Equal(px.height, 960)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match win.GetDisplayScale() {
+		.Ok(s) => t.Equal(s, 2.0 as F32)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.SetPosition(50, 75)
+	match win.GetPosition() {
+		.Ok(pos) => {
+			t.Equal(pos.x, 50)
+			t.Equal(pos.y, 75)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.SetFullscreen(true)
+	_ = win.SetBordered(false)
+	_ = win.SetAlwaysOnTop(true)
+	match win.GetFlags() {
+		.Ok(flags) => {
+			t.Assert((flags & SDL_WINDOW_FULLSCREEN) != 0 as U64)
+			t.Assert((flags & SDL_WINDOW_BORDERLESS) != 0 as U64)
+			t.Assert((flags & SDL_WINDOW_ALWAYS_ON_TOP) != 0 as U64)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.SetOpacity(0.75 as F32)
+	match win.GetOpacity() {
+		.Ok(op) => t.Equal(op, 0.75 as F32)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.SetMinimumSize(800, 600)
+	match win.GetSize() {
+		.Ok(sz) => {
+			t.Equal(sz.width, 800)
+			t.Equal(sz.height, 600)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.SetMaximumSize(700, 500)
+	match win.GetSize() {
+		.Ok(sz) => {
+			t.Equal(sz.width, 700)
+			t.Equal(sz.height, 500)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.Show()
+	_ = win.Hide()
+	_ = win.Raise()
+	_ = win.Maximize()
+	_ = win.Minimize()
+	_ = win.Restore()
+	_ = win.Sync()
+
+	// IME & relative mouse mode
+	_ = win.StartTextInput()
+	match win.TextInputActive() {
+		.Ok(a) => t.Assert(a)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.SetTextInputArea(.Some(IntRect(10, 20, 200, 32)), 5)
+	_ = win.StopTextInput()
+	match win.TextInputActive() {
+		.Ok(a) => t.Assert(!a)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.SetRelativeMouseMode(true)
+	match win.GetRelativeMouseMode() {
+		.Ok(m) => t.Assert(m)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = win.WarpMouse(10.0 as F32, 20.0 as F32)
+}
+
+@Test
+fun TestEndToEndMockEventsInputGamepadClipboard(t: ^testing.Test) {
+	let lib = RequireMockLib(t)
+	if lib == "" {
+		return
+	}
+	let ctx = match InitWithLibrary(lib, (SDL_INIT_EVENTS | SDL_INIT_GAMEPAD) as U32) {
+		.Ok(c) => c
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer ctx.Quit()
+
+	// Push & poll 128-byte SDL_Event roundtrip
+	var raw = ZeroEvent()
+	unsafe {
+		raw.key = SDL_KeyboardEvent{
+			type_: SDL_EVENT_KEY_DOWN as U32
+			reserved: 0
+			timestamp: 987654321
+			windowID: 4
+			which: 2
+			scancode: 4
+			key: 97
+			mod: 1
+			raw: 0
+			down: true
+			repeat: false
+		}
+	}
+	match ctx.PushEvent(Event.FromRaw(raw)) {
+		.Ok(_) => {}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	ctx.PumpEvents()
+	t.Assert(ctx.HasEvent(SDL_EVENT_KEY_DOWN as U32))
+	match ctx.PollEvent() {
+		.Some(ev) => {
+			t.Assert(ev.IsKeyDown())
+			t.Equal(ev.Timestamp(), 987654321 as U64)
+			t.Equal(ev.AsKey().windowID, 4 as U32)
+			t.Equal(ev.AsKey().key, 97 as U32)
+			t.Assert(ev.AsKey().down)
+		}
+		.None => t.Fail("expected polled keyboard event")
+	}
+	t.Assert(!ctx.HasEvent(SDL_EVENT_KEY_DOWN as U32))
+
+	// Flush event
+	_ = ctx.PushEvent(Event.FromRaw(raw))
+	ctx.FlushEvent(SDL_EVENT_KEY_DOWN as U32)
+	t.Assert(!ctx.HasEvent(SDL_EVENT_KEY_DOWN as U32))
+
+	t.Equal(ctx.GetKeyName(97 as U32), "A")
+	t.Equal(ctx.GetScancodeName(4), "A")
+	t.Equal(ctx.GetModState(), 1 as U16)
+
+	// Mouse states & cursor
+	let ms = ctx.GetMouseState()
+	t.Equal(ms.buttons, 1 as U32)
+	t.Equal(ms.x, 123.5 as F32)
+	t.Equal(ms.y, 456.25 as F32)
+	let rms = ctx.GetRelativeMouseState()
+	t.Equal(rms.buttons, 2 as U32)
+	t.Equal(rms.x, -2.5 as F32)
+	let gms = ctx.GetGlobalMouseState()
+	t.Equal(gms.buttons, 4 as U32)
+	t.Equal(gms.x, 500.0 as F32)
+
+	_ = ctx.HideCursor()
+	t.Assert(!ctx.CursorVisible())
+	_ = ctx.ShowCursor()
+	t.Assert(ctx.CursorVisible())
+
+	// Gamepad roundtrip
+	let gps = ctx.GetGamepads()
+	t.Equal(gps.Len(), 1)
+	t.Equal(gps[0], 42 as U32)
+	let gp = match ctx.OpenGamepad(gps[0]) {
+		.Ok(g) => g
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer gp.Close()
+	t.Assert(gp.IsConnected())
+	match gp.Name() {
+		.Ok(name) => t.Equal(name, "Mock Pro Controller")
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match gp.Button(0) {
+		.Ok(pressed) => t.Assert(pressed)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match gp.Axis(0) {
+		.Ok(val) => t.Equal(val, 16384 as I16)
+		.Err(e) => t.Fail(e.ToString())
+	}
+
+	// Clipboard roundtrip (frees SDL-allocated string via SDL_free)
+	_ = ctx.SetClipboardText("hello from lin sdl3")
+	t.Assert(ctx.HasClipboardText())
+	t.Equal(ctx.GetClipboardText(), "hello from lin sdl3")
+}
+
+@Test
+fun TestEndToEndMockRenderAudioAndPlatform(t: ^testing.Test) {
+	let lib = RequireMockLib(t)
+	if lib == "" {
+		return
+	}
+	let ctx = match InitWithLibrary(lib, (SDL_INIT_VIDEO | SDL_INIT_AUDIO) as U32) {
+		.Ok(c) => c
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer ctx.Quit()
+
+	let win = match ctx.CreateWindow("RenderTest", 800, 600, SDL_WINDOW_METAL | SDL_WINDOW_VULKAN) {
+		.Ok(w) => w
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer win.Destroy()
+
+	let ren = match win.CreateRenderer("") {
+		.Ok(r) => r
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer ren.Destroy()
+
+	match ren.GetName() {
+		.Ok(n) => t.Equal(n, "mock-metal")
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = ren.SetDrawColor(12, 34, 56, 78)
+	match ren.GetDrawColor() {
+		.Ok(c) => {
+			t.Equal(c.r, 12 as U8)
+			t.Equal(c.g, 34 as U8)
+			t.Equal(c.b, 56 as U8)
+			t.Equal(c.a, 78 as U8)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = ren.SetDrawBlendMode(SDL_BLENDMODE_BLEND)
+	match ren.GetDrawBlendMode() {
+		.Ok(m) => t.Equal(m, SDL_BLENDMODE_BLEND)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = ren.Clear()
+	_ = ren.DrawPoint(1.0 as F32, 2.0 as F32)
+	_ = ren.DrawLine(0.0 as F32, 0.0 as F32, 10.0 as F32, 20.0 as F32)
+	_ = ren.DrawRect(Rect(5.0 as F32, 5.0 as F32, 50.0 as F32, 50.0 as F32))
+	_ = ren.FillRect(Rect(10.0 as F32, 10.0 as F32, 30.0 as F32, 30.0 as F32))
+
+	_ = ren.SetClipRect(.Some(IntRect(1, 2, 100, 200)))
+	match ren.IsClipEnabled() {
+		.Ok(en) => t.Assert(en)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match ren.GetClipRect() {
+		.Ok(cr) => {
+			t.Equal(cr.x, 1)
+			t.Equal(cr.w, 100)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = ren.SetViewport(.Some(IntRect(0, 0, 400, 300)))
+	match ren.GetViewport() {
+		.Ok(vp) => t.Equal(vp.w, 400)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = ren.SetScale(2.0 as F32, 2.0 as F32)
+	_ = ren.SetLogicalPresentation(640, 360, SDL_LOGICAL_PRESENTATION_LETTERBOX)
+	_ = ren.SetVSync(1)
+
+	// Surface & Texture roundtrip
+	let surf = match CreateSurface(64, 32, SDL_PIXELFORMAT_RGBA8888) {
+		.Ok(s) => s
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer surf.Destroy()
+	let surf2 = match CreateSurface(64, 32, SDL_PIXELFORMAT_RGBA8888) {
+		.Ok(s) => s
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer surf2.Destroy()
+	_ = surf.FillRect(.None, 0xFF00FF00 as U32)
+	_ = surf.BlitTo(.None, surf2, .None)
+
+	let tex = match ren.CreateTextureFromSurface(surf2) {
+		.Ok(tx) => tx
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer tex.Destroy()
+	match tex.GetSize() {
+		.Ok(sz) => {
+			t.Equal(sz.width, 64.0 as F32)
+			t.Equal(sz.height, 32.0 as F32)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = tex.SetBlendMode(SDL_BLENDMODE_ADD)
+	_ = tex.SetAlphaMod(128 as U8)
+	_ = tex.SetColorMod(200 as U8, 150 as U8, 100 as U8)
+	let pixels: List[U8] = [1, 2, 3, 4]
+	_ = tex.Update(.None, pixels, 4)
+	match tex.Lock(.None) {
+		.Ok(locked) => {
+			t.Equal(locked.pitch, 256)
+			tex.Unlock()
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = ren.SetTarget(.Some(tex))
+	_ = ren.SetTarget(.None)
+	_ = ren.DrawTexture(tex, .None, .None)
+	_ = ren.DrawTextureRotated(tex, .None, .None, 45.0, .None, SDL_FLIP_HORIZONTAL)
+	_ = ren.Present()
+
+	// Audio stream & device roundtrip
+	let spec = AudioSpec(SDL_AUDIO_S16LE, 2, 48000)
+	let dev = match ctx.OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK as U32, .Some(spec)) {
+		.Ok(d) => d
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer dev.Close()
+	let stream = match ctx.CreateAudioStream(spec, spec) {
+		.Ok(s) => s
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer stream.Destroy()
+	_ = dev.BindStream(stream)
+	match stream.IsDevicePaused() {
+		.Ok(p) => t.Assert(p)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = stream.Resume()
+	match stream.IsDevicePaused() {
+		.Ok(p) => t.Assert(!p)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = stream.SetGain(0.5 as F32)
+	match stream.GetGain() {
+		.Ok(g) => t.Equal(g, 0.5 as F32)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	let samples: List[U8] = [10, 20, 30, 40, 50, 60]
+	_ = stream.PutData(samples)
+	match stream.GetQueued() {
+		.Ok(q) => t.Equal(q, 6)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match stream.GetAvailable() {
+		.Ok(a) => t.Equal(a, 6)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match stream.GetData(4) {
+		.Ok(got) => {
+			t.Equal(got.Len(), 4)
+			t.Equal(got[0], 10 as U8)
+			t.Equal(got[3], 40 as U8)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match stream.GetQueued() {
+		.Ok(q) => t.Equal(q, 2)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	_ = stream.Flush()
+	_ = stream.Clear()
+	match stream.GetQueued() {
+		.Ok(q) => t.Equal(q, 0)
+		.Err(e) => t.Fail(e.ToString())
+	}
+	stream.Unbind()
+	_ = dev.Resume()
+	_ = dev.Pause()
+
+	// Timers / MessageBox / Vulkan / Metal
+	t.Assert(ctx.GetTicksNS() > 0 as U64)
+	t.Assert(ctx.GetPerformanceCounter() > 0 as U64)
+	t.Equal(ctx.GetPerformanceFrequency(), 1000000000 as U64)
+	_ = ctx.ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Title", "Hello", .Some(win))
+
+	match ctx.VulkanLoadLibrary("") {
+		.Ok(_) => {}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	match ctx.VulkanGetInstanceProcAddr() {
+		.Some(_) => {}
+		.None => t.Fail("expected non-null vkGetInstanceProcAddr")
+	}
+	let exts = ctx.VulkanGetInstanceExtensions()
+	t.Equal(exts.Len(), 2)
+	t.Equal(exts[0], "VK_KHR_surface")
+	t.Equal(exts[1], "VK_EXT_metal_surface")
+	let fakeInst: ?*ffi.CVoid = .None
+	match win.CreateVulkanSurface(fakeInst, .None) {
+		.Ok(surfHandle) => {
+			t.Assert(surfHandle > 0 as U64)
+			ctx.VulkanDestroySurface(fakeInst, surfHandle, .None)
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+	ctx.VulkanUnloadLibrary()
+
+	let mv = match win.CreateMetalView() {
+		.Ok(v) => v
+		.Err(e) => {
+			t.Fail(e.ToString())
+			return
+		}
+	}
+	defer mv.Destroy()
+	match mv.Layer() {
+		.Ok(layer) => match layer {
+			.Some(_) => {}
+			.None => t.Fail("expected non-null CAMetalLayer")
+		}
+		.Err(e) => t.Fail(e.ToString())
+	}
+}

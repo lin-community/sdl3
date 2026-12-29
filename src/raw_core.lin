@@ -1,0 +1,91 @@
+//! Dynamically loaded SDL3 core subsystem symbols (init, error, version, platform, hints, properties).
+
+import core.ffi
+import dynload
+
+/// Function pointer table for SDL3 init, error, version, hints, and properties APIs.
+pub struct CoreApi {
+	sdlInit: ffi.CFunc[(SDL_InitFlags) -> Bool]
+	sdlInitSubSystem: ffi.CFunc[(SDL_InitFlags) -> Bool]
+	sdlQuitSubSystem: ffi.CFunc[(SDL_InitFlags) -> Unit]
+	sdlWasInit: ffi.CFunc[(SDL_InitFlags) -> SDL_InitFlags]
+	sdlQuit: ffi.CFunc[() -> Unit]
+	sdlGetError: ffi.CFunc[() -> ?*U8]
+	sdlClearError: ffi.CFunc[() -> Bool]
+	sdlSetError: ffi.CFunc[(?*U8) -> Bool]
+	sdlGetVersion: ffi.CFunc[() -> I32]
+	sdlGetRevision: ffi.CFunc[() -> ?*U8]
+	sdlGetPlatform: ffi.CFunc[() -> ?*U8]
+	sdlSetHint: ffi.CFunc[(?*U8, ?*U8) -> Bool]
+	sdlSetHintWithPriority: ffi.CFunc[(?*U8, ?*U8, SDL_HintPriority) -> Bool]
+	sdlGetHint: ffi.CFunc[(?*U8) -> ?*U8]
+	sdlGetHintBoolean: ffi.CFunc[(?*U8, Bool) -> Bool]
+	sdlResetHints: ffi.CFunc[() -> Unit]
+	sdlCreateProperties: ffi.CFunc[() -> SDL_PropertiesID]
+	sdlDestroyProperties: ffi.CFunc[(SDL_PropertiesID) -> Unit]
+	sdlSetStringProperty: ffi.CFunc[(SDL_PropertiesID, ?*U8, ?*U8) -> Bool]
+	sdlGetStringProperty: ffi.CFunc[(SDL_PropertiesID, ?*U8, ?*U8) -> ?*U8]
+	sdlSetNumberProperty: ffi.CFunc[(SDL_PropertiesID, ?*U8, I64) -> Bool]
+	sdlGetNumberProperty: ffi.CFunc[(SDL_PropertiesID, ?*U8, I64) -> I64]
+	sdlSetBooleanProperty: ffi.CFunc[(SDL_PropertiesID, ?*U8, Bool) -> Bool]
+	sdlGetBooleanProperty: ffi.CFunc[(SDL_PropertiesID, ?*U8, Bool) -> Bool]
+	sdlHasProperty: ffi.CFunc[(SDL_PropertiesID, ?*U8) -> Bool]
+	sdlClearProperty: ffi.CFunc[(SDL_PropertiesID, ?*U8) -> Bool]
+}
+
+fun LoadCoreApi(handle: dynload.DynHandle) -> CoreApi ! dynload.DynError {
+	let p0 = try RequireDynSym(handle, "SDL_Init")
+	let p1 = try RequireDynSym(handle, "SDL_InitSubSystem")
+	let p2 = try RequireDynSym(handle, "SDL_QuitSubSystem")
+	let p3 = try RequireDynSym(handle, "SDL_WasInit")
+	let p4 = try RequireDynSym(handle, "SDL_Quit")
+	let p5 = try RequireDynSym(handle, "SDL_GetError")
+	let p6 = try RequireDynSym(handle, "SDL_ClearError")
+	let p7 = try RequireDynSym(handle, "SDL_SetError")
+	let p8 = try RequireDynSym(handle, "SDL_GetVersion")
+	let p9 = try RequireDynSym(handle, "SDL_GetRevision")
+	let p10 = try RequireDynSym(handle, "SDL_GetPlatform")
+	let p11 = try RequireDynSym(handle, "SDL_SetHint")
+	let p12 = try RequireDynSym(handle, "SDL_SetHintWithPriority")
+	let p13 = try RequireDynSym(handle, "SDL_GetHint")
+	let p14 = try RequireDynSym(handle, "SDL_GetHintBoolean")
+	let p15 = try RequireDynSym(handle, "SDL_ResetHints")
+	let p16 = try RequireDynSym(handle, "SDL_CreateProperties")
+	let p17 = try RequireDynSym(handle, "SDL_DestroyProperties")
+	let p18 = try RequireDynSym(handle, "SDL_SetStringProperty")
+	let p19 = try RequireDynSym(handle, "SDL_GetStringProperty")
+	let p20 = try RequireDynSym(handle, "SDL_SetNumberProperty")
+	let p21 = try RequireDynSym(handle, "SDL_GetNumberProperty")
+	let p22 = try RequireDynSym(handle, "SDL_SetBooleanProperty")
+	let p23 = try RequireDynSym(handle, "SDL_GetBooleanProperty")
+	let p24 = try RequireDynSym(handle, "SDL_HasProperty")
+	let p25 = try RequireDynSym(handle, "SDL_ClearProperty")
+	.Ok(CoreApi{
+		sdlInit: p0 as ffi.CFunc[(SDL_InitFlags) -> Bool]
+		sdlInitSubSystem: p1 as ffi.CFunc[(SDL_InitFlags) -> Bool]
+		sdlQuitSubSystem: p2 as ffi.CFunc[(SDL_InitFlags) -> Unit]
+		sdlWasInit: p3 as ffi.CFunc[(SDL_InitFlags) -> SDL_InitFlags]
+		sdlQuit: p4 as ffi.CFunc[() -> Unit]
+		sdlGetError: p5 as ffi.CFunc[() -> ?*U8]
+		sdlClearError: p6 as ffi.CFunc[() -> Bool]
+		sdlSetError: p7 as ffi.CFunc[(?*U8) -> Bool]
+		sdlGetVersion: p8 as ffi.CFunc[() -> I32]
+		sdlGetRevision: p9 as ffi.CFunc[() -> ?*U8]
+		sdlGetPlatform: p10 as ffi.CFunc[() -> ?*U8]
+		sdlSetHint: p11 as ffi.CFunc[(?*U8, ?*U8) -> Bool]
+		sdlSetHintWithPriority: p12 as ffi.CFunc[(?*U8, ?*U8, SDL_HintPriority) -> Bool]
+		sdlGetHint: p13 as ffi.CFunc[(?*U8) -> ?*U8]
+		sdlGetHintBoolean: p14 as ffi.CFunc[(?*U8, Bool) -> Bool]
+		sdlResetHints: p15 as ffi.CFunc[() -> Unit]
+		sdlCreateProperties: p16 as ffi.CFunc[() -> SDL_PropertiesID]
+		sdlDestroyProperties: p17 as ffi.CFunc[(SDL_PropertiesID) -> Unit]
+		sdlSetStringProperty: p18 as ffi.CFunc[(SDL_PropertiesID, ?*U8, ?*U8) -> Bool]
+		sdlGetStringProperty: p19 as ffi.CFunc[(SDL_PropertiesID, ?*U8, ?*U8) -> ?*U8]
+		sdlSetNumberProperty: p20 as ffi.CFunc[(SDL_PropertiesID, ?*U8, I64) -> Bool]
+		sdlGetNumberProperty: p21 as ffi.CFunc[(SDL_PropertiesID, ?*U8, I64) -> I64]
+		sdlSetBooleanProperty: p22 as ffi.CFunc[(SDL_PropertiesID, ?*U8, Bool) -> Bool]
+		sdlGetBooleanProperty: p23 as ffi.CFunc[(SDL_PropertiesID, ?*U8, Bool) -> Bool]
+		sdlHasProperty: p24 as ffi.CFunc[(SDL_PropertiesID, ?*U8) -> Bool]
+		sdlClearProperty: p25 as ffi.CFunc[(SDL_PropertiesID, ?*U8) -> Bool]
+	})
+}

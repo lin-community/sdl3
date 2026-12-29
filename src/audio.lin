@@ -1,10 +1,16 @@
-//! Idiomatic `AudioStream` wrapper for SDL3 audio playback/recording streams.
+//! Idiomatic `AudioStream` and `AudioDevice` wrappers for SDL3 audio playback/recording.
 
 import core.ffi
 
 struct AudioStreamState {
 	api: ^Api
 	ptr: ?*SDL_AudioStream
+}
+
+struct AudioDeviceState {
+	api: ^Api
+	id: SDL_AudioDeviceID
+	active: Bool
 }
 
 /// Managed SDL3 audio stream handle.
@@ -14,8 +20,19 @@ pub struct AudioStream {
 	state: ^AudioStreamState
 }
 
+/// Managed SDL3 audio device handle.
+///
+/// Use with `defer dev.Close()` for deterministic cleanup.
+pub struct AudioDevice {
+	state: ^AudioDeviceState
+}
+
 fun NewAudioStreamFromRaw(api: ^Api, ptr: *SDL_AudioStream) -> AudioStream {
 	AudioStream{ state: box AudioStreamState{ api: api; ptr: .Some(ptr) } }
+}
+
+fun NewAudioDeviceFromRaw(api: ^Api, id: SDL_AudioDeviceID) -> AudioDevice {
+	AudioDevice{ state: box AudioDeviceState{ api: api; id: id; active: true } }
 }
 
 def AudioStream {
@@ -28,13 +45,11 @@ def AudioStream {
 	}
 
 	/// Alias for `Destroy()`.
-
 	pub fun Close(self) {
 		self.Destroy()
 	}
 
 	/// Returns `true` if the audio stream handle has not been destroyed.
-
 	pub fun IsValid(self) -> Bool {
 		match self.state.ptr {
 			.Some(_) => true
@@ -43,13 +58,11 @@ def AudioStream {
 	}
 
 	/// Returns the raw `SDL_AudioStream` pointer, or `.None` if destroyed.
-
 	pub fun RawPtr(self) -> ?*SDL_AudioStream {
 		self.state.ptr
 	}
 
 	/// Queues raw audio bytes into the stream.
-
 	pub fun PutRawData(self, buf: *ffi.CVoid, len: I32) -> Unit ! SdlError {
 		let ptr = match self.state.ptr {
 			.Some(p) => p
@@ -68,7 +81,6 @@ def AudioStream {
 	}
 
 	/// Feeds `data` directly to `SDL_PutAudioStreamData` (SDL copies the bytes synchronously).
-
 	pub fun PutData(self, data: List[U8]) -> Unit ! SdlError {
 		let n = data.Len()
 		if n == 0 {
@@ -93,8 +105,123 @@ def AudioStream {
 		.Ok(.())
 	}
 
-	/// Resumes playback/recording on the device bound to this audio stream.
+	/// Reads up to `len` converted/resampled bytes into `buf`, returning bytes read.
+	pub fun GetRawData(self, buf: *ffi.CVoid, len: I32) -> I32 ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		if len < 0 {
+			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "audio buffer length cannot be negative"))
+		}
+		let got = self.state.api.SDL_GetAudioStreamData(.Some(ptr), .Some(buf), len)
+		if got < 0 {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetAudioStreamData failed"))
+		}
+		.Ok(got)
+	}
 
+	/// Reads up to `maxBytes` from the stream into a new `List[U8]`.
+	pub fun GetData(self, maxBytes: I32) -> List[U8] ! SdlError {
+		if maxBytes < 0 {
+			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "audio read length cannot be negative"))
+		}
+		let out: List[U8] = []
+		if maxBytes == 0 {
+			return .Ok(out)
+		}
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		var i: I32 = 0
+		for i < maxBytes {
+			out.Push(0 as U8)
+			i += 1
+		}
+		var got: I32 = 0
+		fixed (out) {
+			// SAFETY: buffer is pinned by fixed block for the duration of this synchronous FFI call.
+			let rawPtr: ?*ffi.CVoid = .Some((unsafe out.AsPtr()) as *ffi.CVoid)
+			got = self.state.api.SDL_GetAudioStreamData(.Some(ptr), rawPtr, maxBytes)
+		}
+		if got < 0 {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetAudioStreamData failed"))
+		}
+		if got == maxBytes {
+			return .Ok(out)
+		}
+		let trimmed: List[U8] = []
+		var j: I32 = 0
+		for j < got {
+			trimmed.Push(out[j as I64])
+			j += 1
+		}
+		.Ok(trimmed)
+	}
+
+	/// Returns the number of queued input bytes awaiting conversion or playback.
+	pub fun GetQueued(self) -> I32 ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		.Ok(self.state.api.SDL_GetAudioStreamQueued(.Some(ptr)))
+	}
+
+	/// Returns the number of converted bytes currently available to read.
+	pub fun GetAvailable(self) -> I32 ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		.Ok(self.state.api.SDL_GetAudioStreamAvailable(.Some(ptr)))
+	}
+
+	/// Discards any pending data in the stream.
+	pub fun Clear(self) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		if !self.state.api.SDL_ClearAudioStream(.Some(ptr)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_ClearAudioStream failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Signals that no more input is coming so remaining buffered frames can be read.
+	pub fun Flush(self) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		if !self.state.api.SDL_FlushAudioStream(.Some(ptr)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_FlushAudioStream failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Binds this stream to an open audio device.
+	pub fun BindToDevice(self, deviceId: SDL_AudioDeviceID) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		if !self.state.api.SDL_BindAudioStream(deviceId, .Some(ptr)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_BindAudioStream failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Unbinds this stream from its currently bound audio device.
+	pub fun Unbind(self) {
+		if let .Some(p) = self.state.ptr {
+			self.state.api.SDL_UnbindAudioStream(.Some(p))
+		}
+	}
+
+	/// Resumes playback/recording on the device bound to this audio stream.
 	pub fun Resume(self) -> Unit ! SdlError {
 		let ptr = match self.state.ptr {
 			.Some(p) => p
@@ -107,7 +234,6 @@ def AudioStream {
 	}
 
 	/// Pauses playback/recording on the device bound to this audio stream.
-
 	pub fun Pause(self) -> Unit ! SdlError {
 		let ptr = match self.state.ptr {
 			.Some(p) => p
@@ -115,6 +241,91 @@ def AudioStream {
 		}
 		if !self.state.api.SDL_PauseAudioStreamDevice(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_PauseAudioStreamDevice failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Returns `true` if the device bound to this audio stream is paused.
+	pub fun IsDevicePaused(self) -> Bool ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		.Ok(self.state.api.SDL_AudioStreamDevicePaused(.Some(ptr)))
+	}
+
+	/// Sets the linear output gain multiplier (`1.0` = unity).
+	pub fun SetGain(self, gain: F32) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		if !self.state.api.SDL_SetAudioStreamGain(.Some(ptr), gain) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetAudioStreamGain failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Returns the current linear output gain multiplier.
+	pub fun GetGain(self) -> F32 ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio stream has been destroyed"))
+		}
+		.Ok(self.state.api.SDL_GetAudioStreamGain(.Some(ptr)))
+	}
+}
+
+def AudioDevice {
+	/// Closes the underlying audio device (idempotent; safe from `defer`).
+	pub fun Close(self) {
+		if self.state.active {
+			self.state.api.SDL_CloseAudioDevice(self.state.id)
+			self.state.active = false
+		}
+	}
+
+	/// Alias for `Close()`.
+	pub fun Destroy(self) {
+		self.Close()
+	}
+
+	/// Returns `true` if this device handle is still open.
+	pub fun IsValid(self) -> Bool {
+		self.state.active
+	}
+
+	/// Returns the numeric `SDL_AudioDeviceID`.
+	pub fun Id(self) -> SDL_AudioDeviceID {
+		self.state.id
+	}
+
+	/// Binds `stream` to this audio device.
+	pub fun BindStream(self, stream: AudioStream) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio device has been closed"))
+		}
+		stream.BindToDevice(self.state.id)
+	}
+
+	/// Resumes playback/recording on this audio device.
+	pub fun Resume(self) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio device has been closed"))
+		}
+		if !self.state.api.SDL_ResumeAudioDevice(self.state.id) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_ResumeAudioDevice failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Pauses playback/recording on this audio device.
+	pub fun Pause(self) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "audio device has been closed"))
+		}
+		if !self.state.api.SDL_PauseAudioDevice(self.state.id) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_PauseAudioDevice failed"))
 		}
 		.Ok(.())
 	}

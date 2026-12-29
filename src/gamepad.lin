@@ -1,0 +1,80 @@
+//! Idiomatic `Gamepad` wrapper for SDL3 game controller devices.
+
+struct GamepadState {
+	api: ^Api
+	ptr: ?*SDL_Gamepad
+}
+
+/// Managed SDL3 gamepad handle.
+///
+/// Use with `defer gp.Close()` for deterministic cleanup.
+pub struct Gamepad {
+	state: ^GamepadState
+}
+
+fun NewGamepadFromRaw(api: ^Api, ptr: *SDL_Gamepad) -> Gamepad {
+	Gamepad{ state: box GamepadState{ api: api; ptr: .Some(ptr) } }
+}
+
+def Gamepad {
+	/// Closes the underlying `SDL_Gamepad` (idempotent; safe from `defer`).
+	pub fun Close(self) {
+		if let .Some(p) = self.state.ptr {
+			self.state.api.SDL_CloseGamepad(.Some(p))
+			self.state.ptr = .None
+		}
+	}
+
+	/// Alias for `Close()`.
+	pub fun Destroy(self) {
+		self.Close()
+	}
+
+	/// Returns `true` if the gamepad handle has not been closed.
+	pub fun IsValid(self) -> Bool {
+		match self.state.ptr {
+			.Some(_) => true
+			.None => false
+		}
+	}
+
+	/// Returns the raw `SDL_Gamepad` pointer, or `.None` if closed.
+	pub fun RawPtr(self) -> ?*SDL_Gamepad {
+		self.state.ptr
+	}
+
+	/// Returns the implementation-dependent name of the gamepad, or `""`.
+	pub fun Name(self) -> String ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "gamepad has been closed"))
+		}
+		.Ok(ReadCStringOr(self.state.api.SDL_GetGamepadName(.Some(ptr)), ""))
+	}
+
+	/// Returns whether `button` is currently pressed.
+	pub fun Button(self, button: SDL_GamepadButton) -> Bool ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "gamepad has been closed"))
+		}
+		.Ok(self.state.api.SDL_GetGamepadButton(.Some(ptr), button))
+	}
+
+	/// Returns the current axis value in `[-32768, 32767]`.
+	pub fun Axis(self, axis: SDL_GamepadAxis) -> I16 ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "gamepad has been closed"))
+		}
+		.Ok(self.state.api.SDL_GetGamepadAxis(.Some(ptr), axis))
+	}
+
+	/// Returns `true` if the gamepad is still connected.
+	pub fun IsConnected(self) -> Bool {
+		match self.state.ptr {
+			.Some(p) => self.state.api.SDL_GamepadConnected(.Some(p))
+			.None => false
+		}
+	}
+}

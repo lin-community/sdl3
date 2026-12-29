@@ -1,0 +1,127 @@
+//! Dynamically loaded SDL3 2D renderer, texture, and surface symbols.
+
+import core.ffi
+import dynload
+
+/// Function pointer table for SDL3 2D rendering, textures, blend modes, clip rects, and surfaces.
+pub struct RenderApi {
+	sdlCreateRenderer: ffi.CFunc[(?*SDL_Window, ?*U8) -> ?*SDL_Renderer]
+	sdlDestroyRenderer: ffi.CFunc[(?*SDL_Renderer) -> Unit]
+	sdlGetRendererName: ffi.CFunc[(?*SDL_Renderer) -> ?*U8]
+	sdlSetRenderDrawColor: ffi.CFunc[(?*SDL_Renderer, U8, U8, U8, U8) -> Bool]
+	sdlGetRenderDrawColor: ffi.CFunc[(?*SDL_Renderer, ?*U8, ?*U8, ?*U8, ?*U8) -> Bool]
+	sdlSetRenderDrawBlendMode: ffi.CFunc[(?*SDL_Renderer, SDL_BlendMode) -> Bool]
+	sdlGetRenderDrawBlendMode: ffi.CFunc[(?*SDL_Renderer, ?*SDL_BlendMode) -> Bool]
+	sdlRenderClear: ffi.CFunc[(?*SDL_Renderer) -> Bool]
+	sdlRenderPresent: ffi.CFunc[(?*SDL_Renderer) -> Bool]
+	sdlRenderPoint: ffi.CFunc[(?*SDL_Renderer, F32, F32) -> Bool]
+	sdlRenderLine: ffi.CFunc[(?*SDL_Renderer, F32, F32, F32, F32) -> Bool]
+	sdlRenderRect: ffi.CFunc[(?*SDL_Renderer, ?*SDL_FRect) -> Bool]
+	sdlRenderFillRect: ffi.CFunc[(?*SDL_Renderer, ?*SDL_FRect) -> Bool]
+	sdlRenderTexture: ffi.CFunc[(?*SDL_Renderer, ?*SDL_Texture, ?*SDL_FRect, ?*SDL_FRect) -> Bool]
+	sdlRenderTextureRotated: ffi.CFunc[(?*SDL_Renderer, ?*SDL_Texture, ?*SDL_FRect, ?*SDL_FRect, F64, ?*SDL_FPoint, SDL_FlipMode) -> Bool]
+	sdlSetRenderClipRect: ffi.CFunc[(?*SDL_Renderer, ?*SDL_Rect) -> Bool]
+	sdlGetRenderClipRect: ffi.CFunc[(?*SDL_Renderer, ?*SDL_Rect) -> Bool]
+	sdlRenderClipEnabled: ffi.CFunc[(?*SDL_Renderer) -> Bool]
+	sdlSetRenderViewport: ffi.CFunc[(?*SDL_Renderer, ?*SDL_Rect) -> Bool]
+	sdlGetRenderViewport: ffi.CFunc[(?*SDL_Renderer, ?*SDL_Rect) -> Bool]
+	sdlSetRenderScale: ffi.CFunc[(?*SDL_Renderer, F32, F32) -> Bool]
+	sdlSetRenderLogicalPresentation: ffi.CFunc[(?*SDL_Renderer, I32, I32, SDL_RendererLogicalPresentation) -> Bool]
+	sdlSetRenderVSync: ffi.CFunc[(?*SDL_Renderer, I32) -> Bool]
+	sdlSetRenderTarget: ffi.CFunc[(?*SDL_Renderer, ?*SDL_Texture) -> Bool]
+	sdlCreateTexture: ffi.CFunc[(?*SDL_Renderer, SDL_PixelFormat, SDL_TextureAccess, I32, I32) -> ?*SDL_Texture]
+	sdlCreateTextureFromSurface: ffi.CFunc[(?*SDL_Renderer, ?*SDL_Surface) -> ?*SDL_Texture]
+	sdlDestroyTexture: ffi.CFunc[(?*SDL_Texture) -> Unit]
+	sdlGetTextureSize: ffi.CFunc[(?*SDL_Texture, ?*F32, ?*F32) -> Bool]
+	sdlSetTextureBlendMode: ffi.CFunc[(?*SDL_Texture, SDL_BlendMode) -> Bool]
+	sdlSetTextureAlphaMod: ffi.CFunc[(?*SDL_Texture, U8) -> Bool]
+	sdlSetTextureColorMod: ffi.CFunc[(?*SDL_Texture, U8, U8, U8) -> Bool]
+	sdlUpdateTexture: ffi.CFunc[(?*SDL_Texture, ?*SDL_Rect, ?*ffi.CVoid, I32) -> Bool]
+	sdlLockTexture: ffi.CFunc[(?*SDL_Texture, ?*SDL_Rect, ?*?*ffi.CVoid, ?*I32) -> Bool]
+	sdlUnlockTexture: ffi.CFunc[(?*SDL_Texture) -> Unit]
+	sdlCreateSurface: ffi.CFunc[(I32, I32, SDL_PixelFormat) -> ?*SDL_Surface]
+	sdlDestroySurface: ffi.CFunc[(?*SDL_Surface) -> Unit]
+	sdlFillSurfaceRect: ffi.CFunc[(?*SDL_Surface, ?*SDL_Rect, U32) -> Bool]
+	sdlBlitSurface: ffi.CFunc[(?*SDL_Surface, ?*SDL_Rect, ?*SDL_Surface, ?*SDL_Rect) -> Bool]
+}
+
+fun LoadRenderApi(handle: dynload.DynHandle) -> RenderApi ! dynload.DynError {
+	let p0 = try RequireDynSym(handle, "SDL_CreateRenderer")
+	let p1 = try RequireDynSym(handle, "SDL_DestroyRenderer")
+	let p2 = try RequireDynSym(handle, "SDL_GetRendererName")
+	let p3 = try RequireDynSym(handle, "SDL_SetRenderDrawColor")
+	let p4 = try RequireDynSym(handle, "SDL_GetRenderDrawColor")
+	let p5 = try RequireDynSym(handle, "SDL_SetRenderDrawBlendMode")
+	let p6 = try RequireDynSym(handle, "SDL_GetRenderDrawBlendMode")
+	let p7 = try RequireDynSym(handle, "SDL_RenderClear")
+	let p8 = try RequireDynSym(handle, "SDL_RenderPresent")
+	let p9 = try RequireDynSym(handle, "SDL_RenderPoint")
+	let p10 = try RequireDynSym(handle, "SDL_RenderLine")
+	let p11 = try RequireDynSym(handle, "SDL_RenderRect")
+	let p12 = try RequireDynSym(handle, "SDL_RenderFillRect")
+	let p13 = try RequireDynSym(handle, "SDL_RenderTexture")
+	let p14 = try RequireDynSym(handle, "SDL_RenderTextureRotated")
+	let p15 = try RequireDynSym(handle, "SDL_SetRenderClipRect")
+	let p16 = try RequireDynSym(handle, "SDL_GetRenderClipRect")
+	let p17 = try RequireDynSym(handle, "SDL_RenderClipEnabled")
+	let p18 = try RequireDynSym(handle, "SDL_SetRenderViewport")
+	let p19 = try RequireDynSym(handle, "SDL_GetRenderViewport")
+	let p20 = try RequireDynSym(handle, "SDL_SetRenderScale")
+	let p21 = try RequireDynSym(handle, "SDL_SetRenderLogicalPresentation")
+	let p22 = try RequireDynSym(handle, "SDL_SetRenderVSync")
+	let p23 = try RequireDynSym(handle, "SDL_SetRenderTarget")
+	let p24 = try RequireDynSym(handle, "SDL_CreateTexture")
+	let p25 = try RequireDynSym(handle, "SDL_CreateTextureFromSurface")
+	let p26 = try RequireDynSym(handle, "SDL_DestroyTexture")
+	let p27 = try RequireDynSym(handle, "SDL_GetTextureSize")
+	let p28 = try RequireDynSym(handle, "SDL_SetTextureBlendMode")
+	let p29 = try RequireDynSym(handle, "SDL_SetTextureAlphaMod")
+	let p30 = try RequireDynSym(handle, "SDL_SetTextureColorMod")
+	let p31 = try RequireDynSym(handle, "SDL_UpdateTexture")
+	let p32 = try RequireDynSym(handle, "SDL_LockTexture")
+	let p33 = try RequireDynSym(handle, "SDL_UnlockTexture")
+	let p34 = try RequireDynSym(handle, "SDL_CreateSurface")
+	let p35 = try RequireDynSym(handle, "SDL_DestroySurface")
+	let p36 = try RequireDynSym(handle, "SDL_FillSurfaceRect")
+	let p37 = try RequireDynSym(handle, "SDL_BlitSurface")
+	.Ok(RenderApi{
+		sdlCreateRenderer: p0 as ffi.CFunc[(?*SDL_Window, ?*U8) -> ?*SDL_Renderer]
+		sdlDestroyRenderer: p1 as ffi.CFunc[(?*SDL_Renderer) -> Unit]
+		sdlGetRendererName: p2 as ffi.CFunc[(?*SDL_Renderer) -> ?*U8]
+		sdlSetRenderDrawColor: p3 as ffi.CFunc[(?*SDL_Renderer, U8, U8, U8, U8) -> Bool]
+		sdlGetRenderDrawColor: p4 as ffi.CFunc[(?*SDL_Renderer, ?*U8, ?*U8, ?*U8, ?*U8) -> Bool]
+		sdlSetRenderDrawBlendMode: p5 as ffi.CFunc[(?*SDL_Renderer, SDL_BlendMode) -> Bool]
+		sdlGetRenderDrawBlendMode: p6 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_BlendMode) -> Bool]
+		sdlRenderClear: p7 as ffi.CFunc[(?*SDL_Renderer) -> Bool]
+		sdlRenderPresent: p8 as ffi.CFunc[(?*SDL_Renderer) -> Bool]
+		sdlRenderPoint: p9 as ffi.CFunc[(?*SDL_Renderer, F32, F32) -> Bool]
+		sdlRenderLine: p10 as ffi.CFunc[(?*SDL_Renderer, F32, F32, F32, F32) -> Bool]
+		sdlRenderRect: p11 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_FRect) -> Bool]
+		sdlRenderFillRect: p12 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_FRect) -> Bool]
+		sdlRenderTexture: p13 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_Texture, ?*SDL_FRect, ?*SDL_FRect) -> Bool]
+		sdlRenderTextureRotated: p14 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_Texture, ?*SDL_FRect, ?*SDL_FRect, F64, ?*SDL_FPoint, SDL_FlipMode) -> Bool]
+		sdlSetRenderClipRect: p15 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_Rect) -> Bool]
+		sdlGetRenderClipRect: p16 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_Rect) -> Bool]
+		sdlRenderClipEnabled: p17 as ffi.CFunc[(?*SDL_Renderer) -> Bool]
+		sdlSetRenderViewport: p18 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_Rect) -> Bool]
+		sdlGetRenderViewport: p19 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_Rect) -> Bool]
+		sdlSetRenderScale: p20 as ffi.CFunc[(?*SDL_Renderer, F32, F32) -> Bool]
+		sdlSetRenderLogicalPresentation: p21 as ffi.CFunc[(?*SDL_Renderer, I32, I32, SDL_RendererLogicalPresentation) -> Bool]
+		sdlSetRenderVSync: p22 as ffi.CFunc[(?*SDL_Renderer, I32) -> Bool]
+		sdlSetRenderTarget: p23 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_Texture) -> Bool]
+		sdlCreateTexture: p24 as ffi.CFunc[(?*SDL_Renderer, SDL_PixelFormat, SDL_TextureAccess, I32, I32) -> ?*SDL_Texture]
+		sdlCreateTextureFromSurface: p25 as ffi.CFunc[(?*SDL_Renderer, ?*SDL_Surface) -> ?*SDL_Texture]
+		sdlDestroyTexture: p26 as ffi.CFunc[(?*SDL_Texture) -> Unit]
+		sdlGetTextureSize: p27 as ffi.CFunc[(?*SDL_Texture, ?*F32, ?*F32) -> Bool]
+		sdlSetTextureBlendMode: p28 as ffi.CFunc[(?*SDL_Texture, SDL_BlendMode) -> Bool]
+		sdlSetTextureAlphaMod: p29 as ffi.CFunc[(?*SDL_Texture, U8) -> Bool]
+		sdlSetTextureColorMod: p30 as ffi.CFunc[(?*SDL_Texture, U8, U8, U8) -> Bool]
+		sdlUpdateTexture: p31 as ffi.CFunc[(?*SDL_Texture, ?*SDL_Rect, ?*ffi.CVoid, I32) -> Bool]
+		sdlLockTexture: p32 as ffi.CFunc[(?*SDL_Texture, ?*SDL_Rect, ?*?*ffi.CVoid, ?*I32) -> Bool]
+		sdlUnlockTexture: p33 as ffi.CFunc[(?*SDL_Texture) -> Unit]
+		sdlCreateSurface: p34 as ffi.CFunc[(I32, I32, SDL_PixelFormat) -> ?*SDL_Surface]
+		sdlDestroySurface: p35 as ffi.CFunc[(?*SDL_Surface) -> Unit]
+		sdlFillSurfaceRect: p36 as ffi.CFunc[(?*SDL_Surface, ?*SDL_Rect, U32) -> Bool]
+		sdlBlitSurface: p37 as ffi.CFunc[(?*SDL_Surface, ?*SDL_Rect, ?*SDL_Surface, ?*SDL_Rect) -> Bool]
+	})
+}

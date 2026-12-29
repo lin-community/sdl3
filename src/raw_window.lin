@@ -1,0 +1,118 @@
+//! Dynamically loaded SDL3 window, display, and allocator symbols.
+
+import core.ffi
+import dynload
+
+/// Function pointer table for SDL3 window management, display queries, and `SDL_free`.
+pub struct WindowApi {
+	sdlCreateWindow: ffi.CFunc[(?*U8, I32, I32, SDL_WindowFlags) -> ?*SDL_Window]
+	sdlDestroyWindow: ffi.CFunc[(?*SDL_Window) -> Unit]
+	sdlGetWindowID: ffi.CFunc[(?*SDL_Window) -> SDL_WindowID]
+	sdlGetWindowTitle: ffi.CFunc[(?*SDL_Window) -> ?*U8]
+	sdlSetWindowTitle: ffi.CFunc[(?*SDL_Window, ?*U8) -> Bool]
+	sdlGetWindowSize: ffi.CFunc[(?*SDL_Window, ?*I32, ?*I32) -> Bool]
+	sdlGetWindowSizeInPixels: ffi.CFunc[(?*SDL_Window, ?*I32, ?*I32) -> Bool]
+	sdlSetWindowSize: ffi.CFunc[(?*SDL_Window, I32, I32) -> Bool]
+	sdlGetWindowPosition: ffi.CFunc[(?*SDL_Window, ?*I32, ?*I32) -> Bool]
+	sdlSetWindowPosition: ffi.CFunc[(?*SDL_Window, I32, I32) -> Bool]
+	sdlGetWindowDisplayScale: ffi.CFunc[(?*SDL_Window) -> F32]
+	sdlGetWindowPixelDensity: ffi.CFunc[(?*SDL_Window) -> F32]
+	sdlGetWindowFlags: ffi.CFunc[(?*SDL_Window) -> SDL_WindowFlags]
+	sdlSetWindowFullscreen: ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+	sdlSetWindowBordered: ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+	sdlSetWindowResizable: ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+	sdlSetWindowAlwaysOnTop: ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+	sdlSetWindowMinimumSize: ffi.CFunc[(?*SDL_Window, I32, I32) -> Bool]
+	sdlSetWindowMaximumSize: ffi.CFunc[(?*SDL_Window, I32, I32) -> Bool]
+	sdlSetWindowOpacity: ffi.CFunc[(?*SDL_Window, F32) -> Bool]
+	sdlGetWindowOpacity: ffi.CFunc[(?*SDL_Window) -> F32]
+	sdlShowWindow: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlHideWindow: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlRaiseWindow: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlMaximizeWindow: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlMinimizeWindow: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlRestoreWindow: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlSyncWindow: ffi.CFunc[(?*SDL_Window) -> Bool]
+	sdlGetDisplays: ffi.CFunc[(?*I32) -> ?*SDL_DisplayID]
+	sdlGetPrimaryDisplay: ffi.CFunc[() -> SDL_DisplayID]
+	sdlGetDisplayBounds: ffi.CFunc[(SDL_DisplayID, ?*SDL_Rect) -> Bool]
+	sdlGetDisplayUsableBounds: ffi.CFunc[(SDL_DisplayID, ?*SDL_Rect) -> Bool]
+	sdlGetDisplayContentScale: ffi.CFunc[(SDL_DisplayID) -> F32]
+	sdlGetDisplayName: ffi.CFunc[(SDL_DisplayID) -> ?*U8]
+	sdlFree: ffi.CFunc[(?*ffi.CVoid) -> Unit]
+}
+
+fun LoadWindowApi(handle: dynload.DynHandle) -> WindowApi ! dynload.DynError {
+	let p0 = try RequireDynSym(handle, "SDL_CreateWindow")
+	let p1 = try RequireDynSym(handle, "SDL_DestroyWindow")
+	let p2 = try RequireDynSym(handle, "SDL_GetWindowID")
+	let p3 = try RequireDynSym(handle, "SDL_GetWindowTitle")
+	let p4 = try RequireDynSym(handle, "SDL_SetWindowTitle")
+	let p5 = try RequireDynSym(handle, "SDL_GetWindowSize")
+	let p6 = try RequireDynSym(handle, "SDL_GetWindowSizeInPixels")
+	let p7 = try RequireDynSym(handle, "SDL_SetWindowSize")
+	let p8 = try RequireDynSym(handle, "SDL_GetWindowPosition")
+	let p9 = try RequireDynSym(handle, "SDL_SetWindowPosition")
+	let p10 = try RequireDynSym(handle, "SDL_GetWindowDisplayScale")
+	let p11 = try RequireDynSym(handle, "SDL_GetWindowPixelDensity")
+	let p12 = try RequireDynSym(handle, "SDL_GetWindowFlags")
+	let p13 = try RequireDynSym(handle, "SDL_SetWindowFullscreen")
+	let p14 = try RequireDynSym(handle, "SDL_SetWindowBordered")
+	let p15 = try RequireDynSym(handle, "SDL_SetWindowResizable")
+	let p16 = try RequireDynSym(handle, "SDL_SetWindowAlwaysOnTop")
+	let p17 = try RequireDynSym(handle, "SDL_SetWindowMinimumSize")
+	let p18 = try RequireDynSym(handle, "SDL_SetWindowMaximumSize")
+	let p19 = try RequireDynSym(handle, "SDL_SetWindowOpacity")
+	let p20 = try RequireDynSym(handle, "SDL_GetWindowOpacity")
+	let p21 = try RequireDynSym(handle, "SDL_ShowWindow")
+	let p22 = try RequireDynSym(handle, "SDL_HideWindow")
+	let p23 = try RequireDynSym(handle, "SDL_RaiseWindow")
+	let p24 = try RequireDynSym(handle, "SDL_MaximizeWindow")
+	let p25 = try RequireDynSym(handle, "SDL_MinimizeWindow")
+	let p26 = try RequireDynSym(handle, "SDL_RestoreWindow")
+	let p27 = try RequireDynSym(handle, "SDL_SyncWindow")
+	let p28 = try RequireDynSym(handle, "SDL_GetDisplays")
+	let p29 = try RequireDynSym(handle, "SDL_GetPrimaryDisplay")
+	let p30 = try RequireDynSym(handle, "SDL_GetDisplayBounds")
+	let p31 = try RequireDynSym(handle, "SDL_GetDisplayUsableBounds")
+	let p32 = try RequireDynSym(handle, "SDL_GetDisplayContentScale")
+	let p33 = try RequireDynSym(handle, "SDL_GetDisplayName")
+	let p34 = try RequireDynSym(handle, "SDL_free")
+	.Ok(WindowApi{
+		sdlCreateWindow: p0 as ffi.CFunc[(?*U8, I32, I32, SDL_WindowFlags) -> ?*SDL_Window]
+		sdlDestroyWindow: p1 as ffi.CFunc[(?*SDL_Window) -> Unit]
+		sdlGetWindowID: p2 as ffi.CFunc[(?*SDL_Window) -> SDL_WindowID]
+		sdlGetWindowTitle: p3 as ffi.CFunc[(?*SDL_Window) -> ?*U8]
+		sdlSetWindowTitle: p4 as ffi.CFunc[(?*SDL_Window, ?*U8) -> Bool]
+		sdlGetWindowSize: p5 as ffi.CFunc[(?*SDL_Window, ?*I32, ?*I32) -> Bool]
+		sdlGetWindowSizeInPixels: p6 as ffi.CFunc[(?*SDL_Window, ?*I32, ?*I32) -> Bool]
+		sdlSetWindowSize: p7 as ffi.CFunc[(?*SDL_Window, I32, I32) -> Bool]
+		sdlGetWindowPosition: p8 as ffi.CFunc[(?*SDL_Window, ?*I32, ?*I32) -> Bool]
+		sdlSetWindowPosition: p9 as ffi.CFunc[(?*SDL_Window, I32, I32) -> Bool]
+		sdlGetWindowDisplayScale: p10 as ffi.CFunc[(?*SDL_Window) -> F32]
+		sdlGetWindowPixelDensity: p11 as ffi.CFunc[(?*SDL_Window) -> F32]
+		sdlGetWindowFlags: p12 as ffi.CFunc[(?*SDL_Window) -> SDL_WindowFlags]
+		sdlSetWindowFullscreen: p13 as ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+		sdlSetWindowBordered: p14 as ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+		sdlSetWindowResizable: p15 as ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+		sdlSetWindowAlwaysOnTop: p16 as ffi.CFunc[(?*SDL_Window, Bool) -> Bool]
+		sdlSetWindowMinimumSize: p17 as ffi.CFunc[(?*SDL_Window, I32, I32) -> Bool]
+		sdlSetWindowMaximumSize: p18 as ffi.CFunc[(?*SDL_Window, I32, I32) -> Bool]
+		sdlSetWindowOpacity: p19 as ffi.CFunc[(?*SDL_Window, F32) -> Bool]
+		sdlGetWindowOpacity: p20 as ffi.CFunc[(?*SDL_Window) -> F32]
+		sdlShowWindow: p21 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlHideWindow: p22 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlRaiseWindow: p23 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlMaximizeWindow: p24 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlMinimizeWindow: p25 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlRestoreWindow: p26 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlSyncWindow: p27 as ffi.CFunc[(?*SDL_Window) -> Bool]
+		sdlGetDisplays: p28 as ffi.CFunc[(?*I32) -> ?*SDL_DisplayID]
+		sdlGetPrimaryDisplay: p29 as ffi.CFunc[() -> SDL_DisplayID]
+		sdlGetDisplayBounds: p30 as ffi.CFunc[(SDL_DisplayID, ?*SDL_Rect) -> Bool]
+		sdlGetDisplayUsableBounds: p31 as ffi.CFunc[(SDL_DisplayID, ?*SDL_Rect) -> Bool]
+		sdlGetDisplayContentScale: p32 as ffi.CFunc[(SDL_DisplayID) -> F32]
+		sdlGetDisplayName: p33 as ffi.CFunc[(SDL_DisplayID) -> ?*U8]
+		sdlFree: p34 as ffi.CFunc[(?*ffi.CVoid) -> Unit]
+	})
+}

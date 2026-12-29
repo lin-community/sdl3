@@ -543,3 +543,63 @@ fun TestConcurrentLoaderStateAccess(t: ^testing.Test) {
 		t.Equal(path, "")
 	}
 }
+
+@Test
+fun TestExpandedStructAbiLayoutsAndHelpers(t: ^testing.Test) {
+	t.Equal(SizeOf[SDL_Rect](), 16)
+	t.Equal(OffsetOf[SDL_Rect]("x"), 0)
+	t.Equal(OffsetOf[SDL_Rect]("y"), 4)
+	t.Equal(OffsetOf[SDL_Rect]("w"), 8)
+	t.Equal(OffsetOf[SDL_Rect]("h"), 12)
+
+	t.Equal(SizeOf[SDL_TextInputEvent](), 32)
+	t.Equal(OffsetOf[SDL_TextInputEvent]("windowID"), 16)
+	t.Equal(OffsetOf[SDL_TextInputEvent]("text"), 24)
+
+	t.Equal(SizeOf[SDL_TextEditingEvent](), 40)
+	t.Equal(OffsetOf[SDL_TextEditingEvent]("text"), 24)
+	t.Equal(OffsetOf[SDL_TextEditingEvent]("start"), 32)
+	t.Equal(OffsetOf[SDL_TextEditingEvent]("length"), 36)
+
+	t.Equal(SizeOf[SDL_GamepadButtonEvent](), 24)
+	t.Equal(OffsetOf[SDL_GamepadButtonEvent]("which"), 16)
+	t.Equal(OffsetOf[SDL_GamepadButtonEvent]("button"), 20)
+	t.Equal(OffsetOf[SDL_GamepadButtonEvent]("down"), 21)
+
+	t.Equal(SizeOf[SDL_GamepadAxisEvent](), 32)
+	t.Equal(OffsetOf[SDL_GamepadAxisEvent]("which"), 16)
+	t.Equal(OffsetOf[SDL_GamepadAxisEvent]("axis"), 20)
+	t.Equal(OffsetOf[SDL_GamepadAxisEvent]("value"), 24)
+
+	t.Equal(SizeOf[SDL_DropEvent](), 48)
+	t.Equal(OffsetOf[SDL_DropEvent]("x"), 20)
+	t.Equal(OffsetOf[SDL_DropEvent]("y"), 24)
+	t.Equal(OffsetOf[SDL_DropEvent]("source"), 32)
+	t.Equal(OffsetOf[SDL_DropEvent]("data"), 40)
+
+	// Union must remain strictly 128 bytes / 8-byte aligned
+	t.Equal(SizeOf[SDL_Event](), 128)
+	t.Equal(AlignOf[SDL_Event](), 8)
+
+	// New constants & event names
+	t.Equal(SDL_HINT_DEFAULT, 0)
+	t.Equal(SDL_HINT_NORMAL, 1)
+	t.Equal(SDL_HINT_OVERRIDE, 2)
+	t.Equal(SDL_BLENDMODE_BLEND, 1 as U32)
+	t.Equal(SDL_PIXELFORMAT_RGBA8888, 0x16462004 as U32)
+	t.Equal(SDL_PIXELFORMAT_ARGB8888, 0x16362004 as U32)
+	t.Equal(EventTypeName(SDL_EVENT_DROP_FILE as U32), "SDL_EVENT_DROP_FILE")
+	t.Equal(EventTypeName(SDL_EVENT_GAMEPAD_ADDED as U32), "SDL_EVENT_GAMEPAD_ADDED")
+	t.Equal(EventTypeName(SDL_EVENT_CLIPBOARD_UPDATE as U32), "SDL_EVENT_CLIPBOARD_UPDATE")
+
+	let ir = IntRect(1, 2, 3, 4)
+	t.Equal(ir.x, 1)
+	t.Equal(ir.y, 2)
+	t.Equal(ir.w, 3)
+	t.Equal(ir.h, 4)
+
+	// Percent escaping for printf-safe SDL_SetError
+	t.Equal(EscapePercent("ok"), "ok")
+	t.Equal(EscapePercent("100% done %s"), "100%% done %%s")
+	t.Equal(EscapePercent("%"), "%%")
+}

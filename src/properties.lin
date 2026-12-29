@@ -1,0 +1,475 @@
+//! Idiomatic `Properties` wrapper plus hint, revision, platform, error, and message-box helpers.
+
+import core.alloc
+import core.ffi
+import std.ffi as sffi
+
+struct PropertiesState {
+	api: ^Api
+	id: SDL_PropertiesID
+	active: Bool
+}
+
+/// Managed SDL3 property group handle (`SDL_PropertiesID`).
+///
+/// Use with `defer props.Destroy()` for deterministic cleanup.
+pub struct Properties {
+	state: ^PropertiesState
+}
+
+fun NewPropertiesFromRaw(api: ^Api, id: SDL_PropertiesID) -> Properties {
+	Properties{ state: box PropertiesState{ api: api; id: id; active: true } }
+}
+
+fun ReadCStringOr(ptr: ?*U8, fallback: String) -> String {
+	match ptr {
+		.Some(p) => {
+			// SAFETY: pointer is a non-null NUL-terminated C string valid for this scope.
+			unsafe sffi.StringFromC(p)
+		}
+		.None => fallback
+	}
+}
+
+fun ReadOwnedCString(api: ^Api, ptr: ?*U8) -> String {
+	match ptr {
+		.Some(p) => {
+			defer {
+				api.SDL_free(.Some(p as *ffi.CVoid))
+			}
+			// SAFETY: pointer is a non-null NUL-terminated C string allocated by SDL and freed via SDL_free in defer.
+			unsafe sffi.StringFromC(p)
+		}
+		.None => ""
+	}
+}
+
+fun EscapePercent(s: String) -> String {
+	if !s.Contains("%") {
+		return s
+	}
+	var out = ""
+	var start: I64 = 0
+	var i: I64 = 0
+	let n = s.Len()
+	for i < n {
+		if s.ByteAt(i) == 37 as U8 {
+			out = out + s.Slice(start, i) + "%%"
+			start = i + 1
+		}
+		i += 1
+	}
+	if start < n {
+		out = out + s.Slice(start, n)
+	}
+	out
+}
+
+/// Returns the SDL3 revision string.
+pub fun GetRevision() -> String ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	.Ok(ReadCStringOr(api.SDL_GetRevision(), ""))
+}
+
+/// Returns the name of the runtime platform (e.g. `"macOS"`, `"Linux"`, `"Windows"`).
+pub fun GetPlatform() -> String ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	.Ok(ReadCStringOr(api.SDL_GetPlatform(), ""))
+}
+
+/// Sets the SDL3 thread-local error message safely (escaping `%` for printf safety).
+pub fun SetError(message: String) -> Bool ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	let escaped = EscapePercent(message)
+	match sffi.ToCString(escaped) {
+		.Some(cmsg) => {
+			defer {
+				// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+				unsafe alloc.Free(cmsg)
+			}
+			.Ok(api.SDL_SetError(.Some(cmsg)))
+		}
+		.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "error message contains an interior NUL byte"))
+	}
+}
+
+/// Sets an SDL3 configuration hint with normal priority.
+pub fun SetHint(name: String, value: String) -> Bool ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	SetHintOnApi(api, name, value)
+}
+
+/// Sets an SDL3 configuration hint with explicit priority (`SDL_HINT_*`).
+pub fun SetHintWithPriority(name: String, value: String, priority: SDL_HintPriority) -> Bool ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	SetHintWithPriorityOnApi(api, name, value, priority)
+}
+
+/// Reads an SDL3 configuration hint value, or `""` if unset.
+pub fun GetHint(name: String) -> String ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	GetHintOnApi(api, name)
+}
+
+/// Reads an SDL3 configuration hint as a boolean with a fallback default.
+pub fun GetHintBoolean(name: String, defaultValue: Bool) -> Bool ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	GetHintBooleanOnApi(api, name, defaultValue)
+}
+
+/// Resets all SDL3 configuration hints to their default values.
+pub fun ResetHints() -> Unit ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	api.SDL_ResetHints()
+	.Ok(.())
+}
+
+/// Displays a simple modal message box with optional parent window.
+pub fun ShowSimpleMessageBox(
+	flags: SDL_MessageBoxFlags,
+	title: String,
+	message: String,
+	window: ?Window,
+) -> Unit ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	ShowSimpleMessageBoxOnApi(api, flags, title, message, window)
+}
+
+fun SetHintOnApi(api: ^Api, name: String, value: String) -> Bool ! SdlError {
+	match sffi.ToCString(name) {
+		.Some(cname) => {
+			defer {
+				// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+				unsafe alloc.Free(cname)
+			}
+			match sffi.ToCString(value) {
+				.Some(cval) => {
+					defer {
+						// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+						unsafe alloc.Free(cval)
+					}
+					.Ok(api.SDL_SetHint(.Some(cname), .Some(cval)))
+				}
+				.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "hint value contains an interior NUL byte"))
+			}
+		}
+		.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "hint name contains an interior NUL byte"))
+	}
+}
+
+fun SetHintWithPriorityOnApi(api: ^Api, name: String, value: String, priority: SDL_HintPriority) -> Bool ! SdlError {
+	match sffi.ToCString(name) {
+		.Some(cname) => {
+			defer {
+				// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+				unsafe alloc.Free(cname)
+			}
+			match sffi.ToCString(value) {
+				.Some(cval) => {
+					defer {
+						// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+						unsafe alloc.Free(cval)
+					}
+					.Ok(api.SDL_SetHintWithPriority(.Some(cname), .Some(cval), priority))
+				}
+				.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "hint value contains an interior NUL byte"))
+			}
+		}
+		.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "hint name contains an interior NUL byte"))
+	}
+}
+
+fun GetHintOnApi(api: ^Api, name: String) -> String ! SdlError {
+	match sffi.ToCString(name) {
+		.Some(cname) => {
+			defer {
+				// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+				unsafe alloc.Free(cname)
+			}
+			.Ok(ReadCStringOr(api.SDL_GetHint(.Some(cname)), ""))
+		}
+		.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "hint name contains an interior NUL byte"))
+	}
+}
+
+fun GetHintBooleanOnApi(api: ^Api, name: String, defaultValue: Bool) -> Bool ! SdlError {
+	match sffi.ToCString(name) {
+		.Some(cname) => {
+			defer {
+				// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+				unsafe alloc.Free(cname)
+			}
+			.Ok(api.SDL_GetHintBoolean(.Some(cname), defaultValue))
+		}
+		.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "hint name contains an interior NUL byte"))
+	}
+}
+
+fun ShowSimpleMessageBoxOnApi(
+	api: ^Api,
+	flags: SDL_MessageBoxFlags,
+	title: String,
+	message: String,
+	window: ?Window,
+) -> Unit ! SdlError {
+	let rawWin: ?*SDL_Window = match window {
+		.Some(w) => w.RawPtr()
+		.None => .None
+	}
+	match sffi.ToCString(title) {
+		.Some(ctitle) => {
+			defer {
+				// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+				unsafe alloc.Free(ctitle)
+			}
+			match sffi.ToCString(message) {
+				.Some(cmsg) => {
+					defer {
+						// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+						unsafe alloc.Free(cmsg)
+					}
+					if !api.SDL_ShowSimpleMessageBox(flags, .Some(ctitle), .Some(cmsg), rawWin) {
+						return .Err(SdlError.FromApi(api, "SDL_ShowSimpleMessageBox failed"))
+					}
+					.Ok(.())
+				}
+				.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "message box text contains an interior NUL byte"))
+			}
+		}
+		.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "message box title contains an interior NUL byte"))
+	}
+}
+
+def Properties {
+	/// Creates a new property group using the default loaded SDL3 library.
+	pub fun Create() -> Properties ! SdlError {
+		let api = match LoadApi("") {
+			.Ok(a) => a
+			.Err(e) => return .Err(SdlError.FromLoadError(e))
+		}
+		let id = api.SDL_CreateProperties()
+		if id == 0 as U32 {
+			return .Err(SdlError.FromApi(api, "SDL_CreateProperties failed"))
+		}
+		.Ok(NewPropertiesFromRaw(api, id))
+	}
+
+	/// Destroys the property group (idempotent; safe from `defer`).
+	pub fun Destroy(self) {
+		if self.state.active {
+			self.state.api.SDL_DestroyProperties(self.state.id)
+			self.state.active = false
+		}
+	}
+
+	/// Alias for `Destroy()`.
+	pub fun Close(self) {
+		self.Destroy()
+	}
+
+	/// Returns `true` if the property group has not been destroyed.
+	pub fun IsValid(self) -> Bool {
+		self.state.active
+	}
+
+	/// Returns the underlying `SDL_PropertiesID`.
+	pub fun Id(self) -> SDL_PropertiesID {
+		self.state.id
+	}
+
+	/// Sets a string property value.
+	pub fun SetString(self, name: String, value: String) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "properties handle has been destroyed"))
+		}
+		match sffi.ToCString(name) {
+			.Some(cname) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cname)
+				}
+				match sffi.ToCString(value) {
+					.Some(cval) => {
+						defer {
+							// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+							unsafe alloc.Free(cval)
+						}
+						if !self.state.api.SDL_SetStringProperty(self.state.id, .Some(cname), .Some(cval)) {
+							return .Err(SdlError.FromApi(self.state.api, "SDL_SetStringProperty failed"))
+						}
+						.Ok(.())
+					}
+					.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property value contains an interior NUL byte"))
+				}
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property name contains an interior NUL byte"))
+		}
+	}
+
+	/// Reads a string property value, returning `defaultValue` when absent.
+	pub fun GetString(self, name: String, defaultValue: String) -> String ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "properties handle has been destroyed"))
+		}
+		match sffi.ToCString(name) {
+			.Some(cname) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cname)
+				}
+				match sffi.ToCString(defaultValue) {
+					.Some(cdef) => {
+						defer {
+							// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+							unsafe alloc.Free(cdef)
+						}
+						.Ok(ReadCStringOr(
+							self.state.api.SDL_GetStringProperty(self.state.id, .Some(cname), .Some(cdef)),
+							defaultValue,
+						))
+					}
+					.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "default value contains an interior NUL byte"))
+				}
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property name contains an interior NUL byte"))
+		}
+	}
+
+	/// Sets a signed 64-bit integer property value.
+	pub fun SetNumber(self, name: String, value: I64) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "properties handle has been destroyed"))
+		}
+		match sffi.ToCString(name) {
+			.Some(cname) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cname)
+				}
+				if !self.state.api.SDL_SetNumberProperty(self.state.id, .Some(cname), value) {
+					return .Err(SdlError.FromApi(self.state.api, "SDL_SetNumberProperty failed"))
+				}
+				.Ok(.())
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property name contains an interior NUL byte"))
+		}
+	}
+
+	/// Reads a signed 64-bit integer property value, returning `defaultValue` when absent.
+	pub fun GetNumber(self, name: String, defaultValue: I64) -> I64 ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "properties handle has been destroyed"))
+		}
+		match sffi.ToCString(name) {
+			.Some(cname) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cname)
+				}
+				.Ok(self.state.api.SDL_GetNumberProperty(self.state.id, .Some(cname), defaultValue))
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property name contains an interior NUL byte"))
+		}
+	}
+
+	/// Sets a boolean property value.
+	pub fun SetBoolean(self, name: String, value: Bool) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "properties handle has been destroyed"))
+		}
+		match sffi.ToCString(name) {
+			.Some(cname) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cname)
+				}
+				if !self.state.api.SDL_SetBooleanProperty(self.state.id, .Some(cname), value) {
+					return .Err(SdlError.FromApi(self.state.api, "SDL_SetBooleanProperty failed"))
+				}
+				.Ok(.())
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property name contains an interior NUL byte"))
+		}
+	}
+
+	/// Reads a boolean property value, returning `defaultValue` when absent.
+	pub fun GetBoolean(self, name: String, defaultValue: Bool) -> Bool ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "properties handle has been destroyed"))
+		}
+		match sffi.ToCString(name) {
+			.Some(cname) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cname)
+				}
+				.Ok(self.state.api.SDL_GetBooleanProperty(self.state.id, .Some(cname), defaultValue))
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property name contains an interior NUL byte"))
+		}
+	}
+
+	/// Returns `true` if a property with `name` exists in this group.
+	pub fun Has(self, name: String) -> Bool ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "properties handle has been destroyed"))
+		}
+		match sffi.ToCString(name) {
+			.Some(cname) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cname)
+				}
+				.Ok(self.state.api.SDL_HasProperty(self.state.id, .Some(cname)))
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property name contains an interior NUL byte"))
+		}
+	}
+
+	/// Deletes a property from this group.
+	pub fun Clear(self, name: String) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_INVALID_HANDLE, "properties handle has been destroyed"))
+		}
+		match sffi.ToCString(name) {
+			.Some(cname) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cname)
+				}
+				if !self.state.api.SDL_ClearProperty(self.state.id, .Some(cname)) {
+					return .Err(SdlError.FromApi(self.state.api, "SDL_ClearProperty failed"))
+				}
+				.Ok(.())
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "property name contains an interior NUL byte"))
+		}
+	}
+}

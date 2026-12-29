@@ -1,6 +1,7 @@
-//! High-level SDL3 `Context`, initialization, events, input, and timer entry points.
+//! High-level SDL3 `Context`, initialization, displays, events, input, clipboard, audio, timers, and Vulkan hooks.
 
 import core.alloc
+import core.ffi
 import std.ffi as sffi
 
 struct ContextState {
@@ -111,6 +112,27 @@ pub fun DelayNS(ns: U64) -> Unit ! SdlError {
 	.Ok(.())
 }
 
+fun ReadU32Array(api: ^Api, ptr: ?*U32, count: I32) -> List[U32] {
+	let out: List[U32] = []
+	match ptr {
+		.Some(base) => {
+			defer {
+				api.SDL_free(.Some(base as *ffi.CVoid))
+			}
+			var i: I32 = 0
+			for i < count {
+				let addr = base as USize + i as USize * 4
+				// SAFETY: SDL allocated an array of `count` U32 entries at `base`; freed via SDL_free in defer.
+				let elem = unsafe *(addr as *U32)
+				out.Push(elem)
+				i += 1
+			}
+		}
+		.None => {}
+	}
+	out
+}
+
 def Context {
 	/// Shuts down only the SDL3 subsystems initialized by this context (idempotent; safe from `defer`).
 	///
@@ -124,55 +146,122 @@ def Context {
 	}
 
 	/// Alias for `Quit()`.
-
 	pub fun Close(self) {
 		self.Quit()
 	}
 
 	/// Returns `true` if this context has not yet been quit.
-
 	pub fun IsActive(self) -> Bool {
 		self.state.active
 	}
 
 	/// Returns the underlying raw `Api` vtable.
-
 	pub fun RawApi(self) -> ^Api {
 		self.state.api
 	}
 
 	/// Returns the init flags passed when creating this context.
-
 	pub fun Flags(self) -> SDL_InitFlags {
 		self.state.flags
 	}
 
-	/// Returns the linked SDL3 runtime `Version`.
+	/// Initializes additional subsystems on this context.
+	pub fun InitSubSystem(self, flags: SDL_InitFlags) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
+		}
+		if !self.state.api.SDL_InitSubSystem(flags) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_InitSubSystem failed"))
+		}
+		self.state.flags = self.state.flags | flags
+		.Ok(.())
+	}
 
+	/// Shuts down specific subsystems initialized on this context.
+	pub fun QuitSubSystem(self, flags: SDL_InitFlags) {
+		self.state.api.SDL_QuitSubSystem(flags)
+	}
+
+	/// Returns the linked SDL3 runtime `Version`.
 	pub fun Version(self) -> Version {
 		DecodeVersion(self.state.api.SDL_GetVersion())
 	}
 
-	/// Queries which subsystems in `flags` are currently initialized.
+	/// Returns the SDL3 revision string.
+	pub fun Revision(self) -> String {
+		ReadCStringOr(self.state.api.SDL_GetRevision(), "")
+	}
 
+	/// Returns the runtime platform name.
+	pub fun Platform(self) -> String {
+		ReadCStringOr(self.state.api.SDL_GetPlatform(), "")
+	}
+
+	/// Queries which subsystems in `flags` are currently initialized.
 	pub fun WasInit(self, flags: SDL_InitFlags) -> SDL_InitFlags {
 		self.state.api.SDL_WasInit(flags)
 	}
 
 	/// Returns the latest SDL3 error message.
-
 	pub fun LastError(self) -> String {
 		ReadLastErrorMessage(self.state.api, "")
 	}
 
 	/// Clears the latest SDL3 error message.
-
 	pub fun ClearError(self) -> Bool {
 		self.state.api.SDL_ClearError()
 	}
 
-	/// Creates a new `Window` with title, dimensions, and `SDL_WindowFlags`.
+	/// Sets the SDL3 thread-local error message safely.
+	pub fun SetError(self, message: String) -> Bool ! SdlError {
+		let escaped = EscapePercent(message)
+		match sffi.ToCString(escaped) {
+			.Some(cmsg) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(cmsg)
+				}
+				.Ok(self.state.api.SDL_SetError(.Some(cmsg)))
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "error message contains an interior NUL byte"))
+		}
+	}
 
+	/// Sets an SDL3 configuration hint with normal priority.
+	pub fun SetHint(self, name: String, value: String) -> Bool ! SdlError {
+		SetHintOnApi(self.state.api, name, value)
+	}
+
+	/// Sets an SDL3 configuration hint with explicit priority.
+	pub fun SetHintWithPriority(self, name: String, value: String, priority: SDL_HintPriority) -> Bool ! SdlError {
+		SetHintWithPriorityOnApi(self.state.api, name, value, priority)
+	}
+
+	/// Reads an SDL3 configuration hint value.
+	pub fun GetHint(self, name: String) -> String ! SdlError {
+		GetHintOnApi(self.state.api, name)
+	}
+
+	/// Reads an SDL3 configuration hint as a boolean.
+	pub fun GetHintBoolean(self, name: String, defaultValue: Bool) -> Bool ! SdlError {
+		GetHintBooleanOnApi(self.state.api, name, defaultValue)
+	}
+
+	/// Resets all SDL3 configuration hints to default values.
+	pub fun ResetHints(self) {
+		self.state.api.SDL_ResetHints()
+	}
+
+	/// Creates a managed `Properties` group.
+	pub fun CreateProperties(self) -> Properties ! SdlError {
+		let id = self.state.api.SDL_CreateProperties()
+		if id == 0 as U32 {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_CreateProperties failed"))
+		}
+		.Ok(NewPropertiesFromRaw(self.state.api, id))
+	}
+
+	/// Creates a new `Window` with title, dimensions, and `SDL_WindowFlags`.
 	pub fun CreateWindow(self, title: String, width: I32, height: I32, flags: SDL_WindowFlags) -> Window ! SdlError {
 		if !self.state.active {
 			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
@@ -195,8 +284,63 @@ def Context {
 		}
 	}
 
-	/// Opens an audio device stream with the given `deviceId` (e.g. `SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK as U32`) and `spec`.
+	/// Returns all currently connected display IDs.
+	pub fun GetDisplays(self) -> List[SDL_DisplayID] {
+		var count: I32 = 0
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		let ptr = self.state.api.SDL_GetDisplays(.Some(unsafe &count))
+		ReadU32Array(self.state.api, ptr, count)
+	}
 
+	/// Returns the primary display ID.
+	pub fun GetPrimaryDisplay(self) -> SDL_DisplayID {
+		self.state.api.SDL_GetPrimaryDisplay()
+	}
+
+	/// Queries the desktop bounds rectangle for `displayId`.
+	pub fun GetDisplayBounds(self, displayId: SDL_DisplayID) -> SDL_Rect ! SdlError {
+		var r = IntRect(0, 0, 0, 0)
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_GetDisplayBounds(displayId, .Some(unsafe &r)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetDisplayBounds failed"))
+		}
+		.Ok(r)
+	}
+
+	/// Queries the usable desktop bounds (excluding docks/menu bars) for `displayId`.
+	pub fun GetDisplayUsableBounds(self, displayId: SDL_DisplayID) -> SDL_Rect ! SdlError {
+		var r = IntRect(0, 0, 0, 0)
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_GetDisplayUsableBounds(displayId, .Some(unsafe &r)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetDisplayUsableBounds failed"))
+		}
+		.Ok(r)
+	}
+
+	/// Returns the content scale factor for `displayId`.
+	pub fun GetDisplayContentScale(self, displayId: SDL_DisplayID) -> F32 {
+		self.state.api.SDL_GetDisplayContentScale(displayId)
+	}
+
+	/// Returns the human-readable name for `displayId`.
+	pub fun GetDisplayName(self, displayId: SDL_DisplayID) -> String {
+		ReadCStringOr(self.state.api.SDL_GetDisplayName(displayId), "")
+	}
+
+	/// Queries combined metadata for `displayId`.
+	pub fun GetDisplayInfo(self, displayId: SDL_DisplayID) -> DisplayInfo ! SdlError {
+		let bounds = try self.GetDisplayBounds(displayId)
+		let usable = try self.GetDisplayUsableBounds(displayId)
+		.Ok(DisplayInfo{
+			id: displayId
+			name: self.GetDisplayName(displayId)
+			bounds: bounds
+			usableBounds: usable
+			contentScale: self.GetDisplayContentScale(displayId)
+		})
+	}
+
+	/// Opens an audio device stream with the given `deviceId` (e.g. `SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK as U32`) and `spec`.
 	pub fun OpenAudioDeviceStream(self, deviceId: SDL_AudioDeviceID, spec: SDL_AudioSpec) -> AudioStream ! SdlError {
 		if !self.state.active {
 			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
@@ -209,8 +353,42 @@ def Context {
 		}
 	}
 
-	/// Polls for currently pending events, returning `.Some(event)` if available.
+	/// Opens a standalone audio device handle.
+	pub fun OpenAudioDevice(self, deviceId: SDL_AudioDeviceID, spec: ?SDL_AudioSpec) -> AudioDevice ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
+		}
+		var s = AudioSpec(SDL_AUDIO_UNKNOWN, 0, 0)
+		let sp: ?*SDL_AudioSpec = match spec {
+			.Some(v) => {
+				s = v
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &s)
+			}
+			.None => .None
+		}
+		let opened = self.state.api.SDL_OpenAudioDevice(deviceId, sp)
+		if opened == 0 as U32 {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_OpenAudioDevice failed"))
+		}
+		.Ok(NewAudioDeviceFromRaw(self.state.api, opened))
+	}
 
+	/// Creates a standalone audio conversion/buffering stream not yet bound to a device.
+	pub fun CreateAudioStream(self, srcSpec: SDL_AudioSpec, dstSpec: SDL_AudioSpec) -> AudioStream ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
+		}
+		var src = srcSpec
+		var dst = dstSpec
+		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
+		match self.state.api.SDL_CreateAudioStream(.Some(unsafe &src), .Some(unsafe &dst)) {
+			.Some(stream) => .Ok(NewAudioStreamFromRaw(self.state.api, stream))
+			.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateAudioStream failed"))
+		}
+	}
+
+	/// Polls for currently pending events, returning `.Some(event)` if available.
 	pub fun PollEvent(self) -> ?Event {
 		if !self.state.active {
 			return .None
@@ -225,7 +403,6 @@ def Context {
 	}
 
 	/// Waits indefinitely for the next available event.
-
 	pub fun WaitEvent(self) -> Event ! SdlError {
 		if !self.state.active {
 			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
@@ -239,7 +416,6 @@ def Context {
 	}
 
 	/// Waits up to `timeoutMs` milliseconds for the next available event.
-
 	pub fun WaitEventTimeout(self, timeoutMs: I32) -> ?Event {
 		if !self.state.active {
 			return .None
@@ -253,8 +429,45 @@ def Context {
 		}
 	}
 
-	/// Returns the current mouse button bitmask and cursor coordinates.
+	/// Pushes an event onto the SDL event queue.
+	pub fun PushEvent(self, event: Event) -> Unit ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
+		}
+		var raw = event.raw
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_PushEvent(.Some(unsafe &raw)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_PushEvent failed"))
+		}
+		.Ok(.())
+	}
 
+	/// Pumps the event loop, gathering pending OS input events.
+	pub fun PumpEvents(self) {
+		self.state.api.SDL_PumpEvents()
+	}
+
+	/// Discards all pending events of `eventType`.
+	pub fun FlushEvent(self, eventType: U32) {
+		self.state.api.SDL_FlushEvent(eventType)
+	}
+
+	/// Returns `true` if at least one event of `eventType` is queued.
+	pub fun HasEvent(self, eventType: U32) -> Bool {
+		self.state.api.SDL_HasEvent(eventType)
+	}
+
+	/// Returns a human-readable name for a keycode.
+	pub fun GetKeyName(self, key: SDL_Keycode) -> String {
+		ReadCStringOr(self.state.api.SDL_GetKeyName(key), "")
+	}
+
+	/// Returns a human-readable name for a scancode.
+	pub fun GetScancodeName(self, scancode: SDL_Scancode) -> String {
+		ReadCStringOr(self.state.api.SDL_GetScancodeName(scancode), "")
+	}
+
+	/// Returns the current mouse button bitmask and cursor coordinates.
 	pub fun GetMouseState(self) -> MouseState {
 		var x: F32 = 0.0
 		var y: F32 = 0.0
@@ -263,44 +476,189 @@ def Context {
 		MouseState{ buttons: buttons; x: x; y: y }
 	}
 
-	/// Returns the current keyboard modifier bitmask (`SDL_Keymod`).
+	/// Returns the mouse button bitmask and relative delta since the last call.
+	pub fun GetRelativeMouseState(self) -> MouseState {
+		var x: F32 = 0.0
+		var y: F32 = 0.0
+		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
+		let buttons = self.state.api.SDL_GetRelativeMouseState(.Some(unsafe &x), .Some(unsafe &y))
+		MouseState{ buttons: buttons; x: x; y: y }
+	}
 
+	/// Returns the mouse button bitmask and global desktop cursor coordinates.
+	pub fun GetGlobalMouseState(self) -> MouseState {
+		var x: F32 = 0.0
+		var y: F32 = 0.0
+		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
+		let buttons = self.state.api.SDL_GetGlobalMouseState(.Some(unsafe &x), .Some(unsafe &y))
+		MouseState{ buttons: buttons; x: x; y: y }
+	}
+
+	/// Shows the OS cursor.
+	pub fun ShowCursor(self) -> Unit ! SdlError {
+		if !self.state.api.SDL_ShowCursor() {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_ShowCursor failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Hides the OS cursor.
+	pub fun HideCursor(self) -> Unit ! SdlError {
+		if !self.state.api.SDL_HideCursor() {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_HideCursor failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Returns `true` if the OS cursor is currently visible.
+	pub fun CursorVisible(self) -> Bool {
+		self.state.api.SDL_CursorVisible()
+	}
+
+	/// Returns the current keyboard modifier bitmask (`SDL_Keymod`).
 	pub fun GetModState(self) -> SDL_Keymod {
 		self.state.api.SDL_GetModState()
 	}
 
-	/// Returns milliseconds elapsed since SDL initialization.
+	/// Returns instance IDs of all currently connected gamepads.
+	pub fun GetGamepads(self) -> List[SDL_JoystickID] {
+		var count: I32 = 0
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		let ptr = self.state.api.SDL_GetGamepads(.Some(unsafe &count))
+		ReadU32Array(self.state.api, ptr, count)
+	}
 
+	/// Opens a connected gamepad by its joystick instance ID.
+	pub fun OpenGamepad(self, instanceId: SDL_JoystickID) -> Gamepad ! SdlError {
+		if !self.state.active {
+			return .Err(SdlError.New(ERR_NOT_INITIALIZED, "SDL3 context is not active"))
+		}
+		match self.state.api.SDL_OpenGamepad(instanceId) {
+			.Some(gp) => .Ok(NewGamepadFromRaw(self.state.api, gp))
+			.None => .Err(SdlError.FromApi(self.state.api, "SDL_OpenGamepad failed"))
+		}
+	}
+
+	/// Returns `true` if the system clipboard contains non-empty UTF-8 text.
+	pub fun HasClipboardText(self) -> Bool {
+		self.state.api.SDL_HasClipboardText()
+	}
+
+	/// Reads the current system clipboard UTF-8 text (freeing SDL's buffer via `SDL_free`).
+	pub fun GetClipboardText(self) -> String {
+		ReadOwnedCString(self.state.api, self.state.api.SDL_GetClipboardText())
+	}
+
+	/// Replaces the system clipboard UTF-8 text.
+	pub fun SetClipboardText(self, text: String) -> Unit ! SdlError {
+		match sffi.ToCString(text) {
+			.Some(ctext) => {
+				defer {
+					// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+					unsafe alloc.Free(ctext)
+				}
+				if !self.state.api.SDL_SetClipboardText(.Some(ctext)) {
+					return .Err(SdlError.FromApi(self.state.api, "SDL_SetClipboardText failed"))
+				}
+				.Ok(.())
+			}
+			.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "clipboard text contains an interior NUL byte"))
+		}
+	}
+
+	/// Displays a simple modal message box.
+	pub fun ShowSimpleMessageBox(
+		self,
+		flags: SDL_MessageBoxFlags,
+		title: String,
+		message: String,
+		window: ?Window,
+	) -> Unit ! SdlError {
+		ShowSimpleMessageBoxOnApi(self.state.api, flags, title, message, window)
+	}
+
+	/// Loads the Vulkan loader library (pass `""` for the platform default).
+	pub fun VulkanLoadLibrary(self, path: String) -> Unit ! SdlError {
+		let ok = if path == "" {
+			self.state.api.SDL_Vulkan_LoadLibrary(.None)
+		} else {
+			match sffi.ToCString(path) {
+				.Some(cpath) => {
+					defer {
+						// SAFETY: pointer was allocated by ToCString and is freed once after C consumers finish.
+						unsafe alloc.Free(cpath)
+					}
+					self.state.api.SDL_Vulkan_LoadLibrary(.Some(cpath))
+				}
+				.None => return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "vulkan library path contains an interior NUL byte"))
+			}
+		}
+		if !ok {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_Vulkan_LoadLibrary failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Unloads the Vulkan loader library.
+	pub fun VulkanUnloadLibrary(self) {
+		self.state.api.SDL_Vulkan_UnloadLibrary()
+	}
+
+	/// Returns the `vkGetInstanceProcAddr` function pointer, if loaded.
+	pub fun VulkanGetInstanceProcAddr(self) -> ?*ffi.CVoid {
+		self.state.api.SDL_Vulkan_GetVkGetInstanceProcAddr()
+	}
+
+	/// Returns the required Vulkan instance extension names for window surface creation.
+	pub fun VulkanGetInstanceExtensions(self) -> List[String] {
+		let out: List[String] = []
+		var count: U32 = 0
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		if let .Some(arr) = self.state.api.SDL_Vulkan_GetInstanceExtensions(.Some(unsafe &count)) {
+			var i: U32 = 0
+			let ptrSize = SizeOf[*U8]() as USize
+			for i < count {
+				let slotAddr = arr as USize + i as USize * ptrSize
+				// SAFETY: SDL returns a static array of `count` NUL-terminated extension name pointers.
+				let entryPtr = unsafe *(slotAddr as *?*U8)
+				out.Push(ReadCStringOr(entryPtr, ""))
+				i += 1
+			}
+		}
+		out
+	}
+
+	/// Destroys a Vulkan surface created via `Window.CreateVulkanSurface`.
+	pub fun VulkanDestroySurface(self, instance: VkInstance, surface: VkSurfaceKHR, allocator: ?*ffi.CVoid) {
+		self.state.api.SDL_Vulkan_DestroySurface(instance, surface, allocator)
+	}
+
+	/// Returns milliseconds elapsed since SDL initialization.
 	pub fun GetTicks(self) -> U64 {
 		self.state.api.SDL_GetTicks()
 	}
 
 	/// Returns nanoseconds elapsed since SDL initialization.
-
 	pub fun GetTicksNS(self) -> U64 {
 		self.state.api.SDL_GetTicksNS()
 	}
 
 	/// Sleeps for `ms` milliseconds.
-
 	pub fun Delay(self, ms: U32) {
 		self.state.api.SDL_Delay(ms)
 	}
 
 	/// Sleeps for `ns` nanoseconds.
-
 	pub fun DelayNS(self, ns: U64) {
 		self.state.api.SDL_DelayNS(ns)
 	}
 
 	/// Returns the current value of the high-resolution performance counter.
-
 	pub fun GetPerformanceCounter(self) -> U64 {
 		self.state.api.SDL_GetPerformanceCounter()
 	}
 
 	/// Returns the frequency (ticks per second) of the high-resolution performance counter.
-
 	pub fun GetPerformanceFrequency(self) -> U64 {
 		self.state.api.SDL_GetPerformanceFrequency()
 	}

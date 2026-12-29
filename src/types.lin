@@ -1,9 +1,38 @@
-//! Ergonomic constructors and value types for SDL3 geometry, colors, audio, and input.
+//! Ergonomic constructors and value types for SDL3 geometry, colors, displays, audio, and input.
 
-/// Window pixel dimensions returned by `Window.GetSize()`.
+import core.ffi
+
+/// Window pixel dimensions returned by `Window.GetSize()` and `Window.GetSizeInPixels()`.
 pub struct WindowSize {
 	pub width: I32
 	pub height: I32
+}
+
+/// Window position in screen coordinates returned by `Window.GetPosition()`.
+pub struct WindowPosition {
+	pub x: I32
+	pub y: I32
+}
+
+/// Texture dimensions returned by `Texture.GetSize()`.
+pub struct TextureSize {
+	pub width: F32
+	pub height: F32
+}
+
+/// Locked texture pixel buffer and byte pitch returned by `Texture.Lock()`.
+pub struct LockedTexture {
+	pub pixels: *ffi.CVoid
+	pub pitch: I32
+}
+
+/// Snapshot of display metadata returned by `Context.GetDisplayInfo()`.
+pub struct DisplayInfo {
+	pub id: SDL_DisplayID
+	pub name: String
+	pub bounds: SDL_Rect
+	pub usableBounds: SDL_Rect
+	pub contentScale: F32
 }
 
 /// Snapshot of mouse button bitmask and cursor coordinates.
@@ -33,7 +62,17 @@ pub fun ColorRgb(r: U8, g: U8, b: U8) -> SDL_Color {
 	}
 }
 
-/// Constructs an `SDL_FRect`.
+/// Constructs an integer `SDL_Rect`.
+pub fun IntRect(x: I32, y: I32, w: I32, h: I32) -> SDL_Rect {
+	SDL_Rect{
+		x: x
+		y: y
+		w: w
+		h: h
+	}
+}
+
+/// Constructs a floating-point `SDL_FRect`.
 pub fun Rect(x: F32, y: F32, w: F32, h: F32) -> SDL_FRect {
 	SDL_FRect{
 		x: x

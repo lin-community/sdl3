@@ -1,0 +1,73 @@
+//! Dynamically loaded SDL3 audio device and audio stream symbols.
+
+import core.ffi
+import dynload
+
+/// Function pointer table for SDL3 audio device and stream APIs.
+pub struct AudioApi {
+	sdlOpenAudioDeviceStream: ffi.CFunc[(SDL_AudioDeviceID, ?*SDL_AudioSpec, ?*ffi.CVoid, ?*ffi.CVoid) -> ?*SDL_AudioStream]
+	sdlOpenAudioDevice: ffi.CFunc[(SDL_AudioDeviceID, ?*SDL_AudioSpec) -> SDL_AudioDeviceID]
+	sdlCloseAudioDevice: ffi.CFunc[(SDL_AudioDeviceID) -> Unit]
+	sdlCreateAudioStream: ffi.CFunc[(?*SDL_AudioSpec, ?*SDL_AudioSpec) -> ?*SDL_AudioStream]
+	sdlDestroyAudioStream: ffi.CFunc[(?*SDL_AudioStream) -> Unit]
+	sdlPutAudioStreamData: ffi.CFunc[(?*SDL_AudioStream, ?*ffi.CVoid, I32) -> Bool]
+	sdlGetAudioStreamData: ffi.CFunc[(?*SDL_AudioStream, ?*ffi.CVoid, I32) -> I32]
+	sdlGetAudioStreamQueued: ffi.CFunc[(?*SDL_AudioStream) -> I32]
+	sdlGetAudioStreamAvailable: ffi.CFunc[(?*SDL_AudioStream) -> I32]
+	sdlClearAudioStream: ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+	sdlFlushAudioStream: ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+	sdlBindAudioStream: ffi.CFunc[(SDL_AudioDeviceID, ?*SDL_AudioStream) -> Bool]
+	sdlUnbindAudioStream: ffi.CFunc[(?*SDL_AudioStream) -> Unit]
+	sdlResumeAudioStreamDevice: ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+	sdlPauseAudioStreamDevice: ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+	sdlAudioStreamDevicePaused: ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+	sdlSetAudioStreamGain: ffi.CFunc[(?*SDL_AudioStream, F32) -> Bool]
+	sdlGetAudioStreamGain: ffi.CFunc[(?*SDL_AudioStream) -> F32]
+	sdlResumeAudioDevice: ffi.CFunc[(SDL_AudioDeviceID) -> Bool]
+	sdlPauseAudioDevice: ffi.CFunc[(SDL_AudioDeviceID) -> Bool]
+}
+
+fun LoadAudioApi(handle: dynload.DynHandle) -> AudioApi ! dynload.DynError {
+	let p0 = try RequireDynSym(handle, "SDL_OpenAudioDeviceStream")
+	let p1 = try RequireDynSym(handle, "SDL_OpenAudioDevice")
+	let p2 = try RequireDynSym(handle, "SDL_CloseAudioDevice")
+	let p3 = try RequireDynSym(handle, "SDL_CreateAudioStream")
+	let p4 = try RequireDynSym(handle, "SDL_DestroyAudioStream")
+	let p5 = try RequireDynSym(handle, "SDL_PutAudioStreamData")
+	let p6 = try RequireDynSym(handle, "SDL_GetAudioStreamData")
+	let p7 = try RequireDynSym(handle, "SDL_GetAudioStreamQueued")
+	let p8 = try RequireDynSym(handle, "SDL_GetAudioStreamAvailable")
+	let p9 = try RequireDynSym(handle, "SDL_ClearAudioStream")
+	let p10 = try RequireDynSym(handle, "SDL_FlushAudioStream")
+	let p11 = try RequireDynSym(handle, "SDL_BindAudioStream")
+	let p12 = try RequireDynSym(handle, "SDL_UnbindAudioStream")
+	let p13 = try RequireDynSym(handle, "SDL_ResumeAudioStreamDevice")
+	let p14 = try RequireDynSym(handle, "SDL_PauseAudioStreamDevice")
+	let p15 = try RequireDynSym(handle, "SDL_AudioStreamDevicePaused")
+	let p16 = try RequireDynSym(handle, "SDL_SetAudioStreamGain")
+	let p17 = try RequireDynSym(handle, "SDL_GetAudioStreamGain")
+	let p18 = try RequireDynSym(handle, "SDL_ResumeAudioDevice")
+	let p19 = try RequireDynSym(handle, "SDL_PauseAudioDevice")
+	.Ok(AudioApi{
+		sdlOpenAudioDeviceStream: p0 as ffi.CFunc[(SDL_AudioDeviceID, ?*SDL_AudioSpec, ?*ffi.CVoid, ?*ffi.CVoid) -> ?*SDL_AudioStream]
+		sdlOpenAudioDevice: p1 as ffi.CFunc[(SDL_AudioDeviceID, ?*SDL_AudioSpec) -> SDL_AudioDeviceID]
+		sdlCloseAudioDevice: p2 as ffi.CFunc[(SDL_AudioDeviceID) -> Unit]
+		sdlCreateAudioStream: p3 as ffi.CFunc[(?*SDL_AudioSpec, ?*SDL_AudioSpec) -> ?*SDL_AudioStream]
+		sdlDestroyAudioStream: p4 as ffi.CFunc[(?*SDL_AudioStream) -> Unit]
+		sdlPutAudioStreamData: p5 as ffi.CFunc[(?*SDL_AudioStream, ?*ffi.CVoid, I32) -> Bool]
+		sdlGetAudioStreamData: p6 as ffi.CFunc[(?*SDL_AudioStream, ?*ffi.CVoid, I32) -> I32]
+		sdlGetAudioStreamQueued: p7 as ffi.CFunc[(?*SDL_AudioStream) -> I32]
+		sdlGetAudioStreamAvailable: p8 as ffi.CFunc[(?*SDL_AudioStream) -> I32]
+		sdlClearAudioStream: p9 as ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+		sdlFlushAudioStream: p10 as ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+		sdlBindAudioStream: p11 as ffi.CFunc[(SDL_AudioDeviceID, ?*SDL_AudioStream) -> Bool]
+		sdlUnbindAudioStream: p12 as ffi.CFunc[(?*SDL_AudioStream) -> Unit]
+		sdlResumeAudioStreamDevice: p13 as ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+		sdlPauseAudioStreamDevice: p14 as ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+		sdlAudioStreamDevicePaused: p15 as ffi.CFunc[(?*SDL_AudioStream) -> Bool]
+		sdlSetAudioStreamGain: p16 as ffi.CFunc[(?*SDL_AudioStream, F32) -> Bool]
+		sdlGetAudioStreamGain: p17 as ffi.CFunc[(?*SDL_AudioStream) -> F32]
+		sdlResumeAudioDevice: p18 as ffi.CFunc[(SDL_AudioDeviceID) -> Bool]
+		sdlPauseAudioDevice: p19 as ffi.CFunc[(SDL_AudioDeviceID) -> Bool]
+	})
+}

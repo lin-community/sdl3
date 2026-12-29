@@ -1,0 +1,1097 @@
+//! Raw `SDL_*` method dispatchers on `Api`, delegating to the modular subsystem tables.
+
+import core.ffi
+
+def Api {
+	pub fun Handle(self) -> *ffi.CVoid {
+		self.handle
+	}
+
+	pub fun LibraryPath(self) -> String {
+		self.path
+	}
+
+	// --- Core: Init / Error / Version / Platform / Hints / Properties ---
+
+	pub fun SDL_Init(self, flags: SDL_InitFlags) -> Bool {
+		let f = self.core.sdlInit
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI; caller guarantees valid handles and pointer bounds.
+		unsafe f.Call(flags)
+	}
+
+	pub fun SDL_InitSubSystem(self, flags: SDL_InitFlags) -> Bool {
+		let f = self.core.sdlInitSubSystem
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(flags)
+	}
+
+	pub fun SDL_QuitSubSystem(self, flags: SDL_InitFlags) {
+		let f = self.core.sdlQuitSubSystem
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(flags)
+	}
+
+	pub fun SDL_WasInit(self, flags: SDL_InitFlags) -> SDL_InitFlags {
+		let f = self.core.sdlWasInit
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(flags)
+	}
+
+	pub fun SDL_Quit(self) {
+		let f = self.core.sdlQuit
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetError(self) -> ?*U8 {
+		let f = self.core.sdlGetError
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_ClearError(self) -> Bool {
+		let f = self.core.sdlClearError
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_SetError(self, msg: ?*U8) -> Bool {
+		let f = self.core.sdlSetError
+		// SAFETY: C function pointer resolved from the loaded native library; callers must escape `%` as `%%` for SDL_SetError's printf format parameter.
+		unsafe f.Call(msg)
+	}
+
+	pub fun SDL_GetVersion(self) -> I32 {
+		let f = self.core.sdlGetVersion
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetRevision(self) -> ?*U8 {
+		let f = self.core.sdlGetRevision
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetPlatform(self) -> ?*U8 {
+		let f = self.core.sdlGetPlatform
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_SetHint(self, name: ?*U8, value: ?*U8) -> Bool {
+		let f = self.core.sdlSetHint
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(name, value)
+	}
+
+	pub fun SDL_SetHintWithPriority(self, name: ?*U8, value: ?*U8, priority: SDL_HintPriority) -> Bool {
+		let f = self.core.sdlSetHintWithPriority
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(name, value, priority)
+	}
+
+	pub fun SDL_GetHint(self, name: ?*U8) -> ?*U8 {
+		let f = self.core.sdlGetHint
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(name)
+	}
+
+	pub fun SDL_GetHintBoolean(self, name: ?*U8, defaultValue: Bool) -> Bool {
+		let f = self.core.sdlGetHintBoolean
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(name, defaultValue)
+	}
+
+	pub fun SDL_ResetHints(self) {
+		let f = self.core.sdlResetHints
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_CreateProperties(self) -> SDL_PropertiesID {
+		let f = self.core.sdlCreateProperties
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_DestroyProperties(self, props: SDL_PropertiesID) {
+		let f = self.core.sdlDestroyProperties
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props)
+	}
+
+	pub fun SDL_SetStringProperty(self, props: SDL_PropertiesID, name: ?*U8, value: ?*U8) -> Bool {
+		let f = self.core.sdlSetStringProperty
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props, name, value)
+	}
+
+	pub fun SDL_GetStringProperty(self, props: SDL_PropertiesID, name: ?*U8, defaultValue: ?*U8) -> ?*U8 {
+		let f = self.core.sdlGetStringProperty
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props, name, defaultValue)
+	}
+
+	pub fun SDL_SetNumberProperty(self, props: SDL_PropertiesID, name: ?*U8, value: I64) -> Bool {
+		let f = self.core.sdlSetNumberProperty
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props, name, value)
+	}
+
+	pub fun SDL_GetNumberProperty(self, props: SDL_PropertiesID, name: ?*U8, defaultValue: I64) -> I64 {
+		let f = self.core.sdlGetNumberProperty
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props, name, defaultValue)
+	}
+
+	pub fun SDL_SetBooleanProperty(self, props: SDL_PropertiesID, name: ?*U8, value: Bool) -> Bool {
+		let f = self.core.sdlSetBooleanProperty
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props, name, value)
+	}
+
+	pub fun SDL_GetBooleanProperty(self, props: SDL_PropertiesID, name: ?*U8, defaultValue: Bool) -> Bool {
+		let f = self.core.sdlGetBooleanProperty
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props, name, defaultValue)
+	}
+
+	pub fun SDL_HasProperty(self, props: SDL_PropertiesID, name: ?*U8) -> Bool {
+		let f = self.core.sdlHasProperty
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props, name)
+	}
+
+	pub fun SDL_ClearProperty(self, props: SDL_PropertiesID, name: ?*U8) -> Bool {
+		let f = self.core.sdlClearProperty
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(props, name)
+	}
+
+	// --- Window / Display / Memory ---
+
+	pub fun SDL_CreateWindow(self, title: ?*U8, w: I32, h: I32, flags: SDL_WindowFlags) -> ?*SDL_Window {
+		let f = self.window.sdlCreateWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(title, w, h, flags)
+	}
+
+	pub fun SDL_DestroyWindow(self, window: ?*SDL_Window) {
+		let f = self.window.sdlDestroyWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_GetWindowID(self, window: ?*SDL_Window) -> SDL_WindowID {
+		let f = self.window.sdlGetWindowID
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_GetWindowTitle(self, window: ?*SDL_Window) -> ?*U8 {
+		let f = self.window.sdlGetWindowTitle
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_SetWindowTitle(self, window: ?*SDL_Window, title: ?*U8) -> Bool {
+		let f = self.window.sdlSetWindowTitle
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, title)
+	}
+
+	pub fun SDL_GetWindowSize(self, window: ?*SDL_Window, w: ?*I32, h: ?*I32) -> Bool {
+		let f = self.window.sdlGetWindowSize
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, w, h)
+	}
+
+	pub fun SDL_GetWindowSizeInPixels(self, window: ?*SDL_Window, w: ?*I32, h: ?*I32) -> Bool {
+		let f = self.window.sdlGetWindowSizeInPixels
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, w, h)
+	}
+
+	pub fun SDL_SetWindowSize(self, window: ?*SDL_Window, w: I32, h: I32) -> Bool {
+		let f = self.window.sdlSetWindowSize
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, w, h)
+	}
+
+	pub fun SDL_GetWindowPosition(self, window: ?*SDL_Window, x: ?*I32, y: ?*I32) -> Bool {
+		let f = self.window.sdlGetWindowPosition
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, x, y)
+	}
+
+	pub fun SDL_SetWindowPosition(self, window: ?*SDL_Window, x: I32, y: I32) -> Bool {
+		let f = self.window.sdlSetWindowPosition
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, x, y)
+	}
+
+	pub fun SDL_GetWindowDisplayScale(self, window: ?*SDL_Window) -> F32 {
+		let f = self.window.sdlGetWindowDisplayScale
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_GetWindowPixelDensity(self, window: ?*SDL_Window) -> F32 {
+		let f = self.window.sdlGetWindowPixelDensity
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_GetWindowFlags(self, window: ?*SDL_Window) -> SDL_WindowFlags {
+		let f = self.window.sdlGetWindowFlags
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_SetWindowFullscreen(self, window: ?*SDL_Window, fullscreen: Bool) -> Bool {
+		let f = self.window.sdlSetWindowFullscreen
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, fullscreen)
+	}
+
+	pub fun SDL_SetWindowBordered(self, window: ?*SDL_Window, bordered: Bool) -> Bool {
+		let f = self.window.sdlSetWindowBordered
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, bordered)
+	}
+
+	pub fun SDL_SetWindowResizable(self, window: ?*SDL_Window, resizable: Bool) -> Bool {
+		let f = self.window.sdlSetWindowResizable
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, resizable)
+	}
+
+	pub fun SDL_SetWindowAlwaysOnTop(self, window: ?*SDL_Window, onTop: Bool) -> Bool {
+		let f = self.window.sdlSetWindowAlwaysOnTop
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, onTop)
+	}
+
+	pub fun SDL_SetWindowMinimumSize(self, window: ?*SDL_Window, minW: I32, minH: I32) -> Bool {
+		let f = self.window.sdlSetWindowMinimumSize
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, minW, minH)
+	}
+
+	pub fun SDL_SetWindowMaximumSize(self, window: ?*SDL_Window, maxW: I32, maxH: I32) -> Bool {
+		let f = self.window.sdlSetWindowMaximumSize
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, maxW, maxH)
+	}
+
+	pub fun SDL_SetWindowOpacity(self, window: ?*SDL_Window, opacity: F32) -> Bool {
+		let f = self.window.sdlSetWindowOpacity
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, opacity)
+	}
+
+	pub fun SDL_GetWindowOpacity(self, window: ?*SDL_Window) -> F32 {
+		let f = self.window.sdlGetWindowOpacity
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_ShowWindow(self, window: ?*SDL_Window) -> Bool {
+		let f = self.window.sdlShowWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_HideWindow(self, window: ?*SDL_Window) -> Bool {
+		let f = self.window.sdlHideWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_RaiseWindow(self, window: ?*SDL_Window) -> Bool {
+		let f = self.window.sdlRaiseWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_MaximizeWindow(self, window: ?*SDL_Window) -> Bool {
+		let f = self.window.sdlMaximizeWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_MinimizeWindow(self, window: ?*SDL_Window) -> Bool {
+		let f = self.window.sdlMinimizeWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_RestoreWindow(self, window: ?*SDL_Window) -> Bool {
+		let f = self.window.sdlRestoreWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_SyncWindow(self, window: ?*SDL_Window) -> Bool {
+		let f = self.window.sdlSyncWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_GetDisplays(self, count: ?*I32) -> ?*SDL_DisplayID {
+		let f = self.window.sdlGetDisplays
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(count)
+	}
+
+	pub fun SDL_GetPrimaryDisplay(self) -> SDL_DisplayID {
+		let f = self.window.sdlGetPrimaryDisplay
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetDisplayBounds(self, displayID: SDL_DisplayID, rect: ?*SDL_Rect) -> Bool {
+		let f = self.window.sdlGetDisplayBounds
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(displayID, rect)
+	}
+
+	pub fun SDL_GetDisplayUsableBounds(self, displayID: SDL_DisplayID, rect: ?*SDL_Rect) -> Bool {
+		let f = self.window.sdlGetDisplayUsableBounds
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(displayID, rect)
+	}
+
+	pub fun SDL_GetDisplayContentScale(self, displayID: SDL_DisplayID) -> F32 {
+		let f = self.window.sdlGetDisplayContentScale
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(displayID)
+	}
+
+	pub fun SDL_GetDisplayName(self, displayID: SDL_DisplayID) -> ?*U8 {
+		let f = self.window.sdlGetDisplayName
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(displayID)
+	}
+
+	pub fun SDL_free(self, mem: ?*ffi.CVoid) {
+		let f = self.window.sdlFree
+		// SAFETY: C function pointer resolved from the loaded native library; caller guarantees mem was returned by SDL.
+		unsafe f.Call(mem)
+	}
+
+	// --- Events / Keyboard / IME / Mouse / Gamepad / Clipboard ---
+
+	pub fun SDL_PollEvent(self, event: ?*SDL_Event) -> Bool {
+		let f = self.input.sdlPollEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(event)
+	}
+
+	pub fun SDL_WaitEvent(self, event: ?*SDL_Event) -> Bool {
+		let f = self.input.sdlWaitEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(event)
+	}
+
+	pub fun SDL_WaitEventTimeout(self, event: ?*SDL_Event, timeoutMS: I32) -> Bool {
+		let f = self.input.sdlWaitEventTimeout
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(event, timeoutMS)
+	}
+
+	pub fun SDL_PushEvent(self, event: ?*SDL_Event) -> Bool {
+		let f = self.input.sdlPushEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(event)
+	}
+
+	pub fun SDL_PumpEvents(self) {
+		let f = self.input.sdlPumpEvents
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_FlushEvent(self, eventType: U32) {
+		let f = self.input.sdlFlushEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(eventType)
+	}
+
+	pub fun SDL_HasEvent(self, eventType: U32) -> Bool {
+		let f = self.input.sdlHasEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(eventType)
+	}
+
+	pub fun SDL_GetKeyboardState(self, numkeys: ?*I32) -> ?*Bool {
+		let f = self.input.sdlGetKeyboardState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(numkeys)
+	}
+
+	pub fun SDL_GetModState(self) -> SDL_Keymod {
+		let f = self.input.sdlGetModState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetKeyName(self, key: SDL_Keycode) -> ?*U8 {
+		let f = self.input.sdlGetKeyName
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(key)
+	}
+
+	pub fun SDL_GetScancodeName(self, scancode: SDL_Scancode) -> ?*U8 {
+		let f = self.input.sdlGetScancodeName
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(scancode)
+	}
+
+	pub fun SDL_StartTextInput(self, window: ?*SDL_Window) -> Bool {
+		let f = self.input.sdlStartTextInput
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_StopTextInput(self, window: ?*SDL_Window) -> Bool {
+		let f = self.input.sdlStopTextInput
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_TextInputActive(self, window: ?*SDL_Window) -> Bool {
+		let f = self.input.sdlTextInputActive
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_SetTextInputArea(self, window: ?*SDL_Window, rect: ?*SDL_Rect, cursor: I32) -> Bool {
+		let f = self.input.sdlSetTextInputArea
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, rect, cursor)
+	}
+
+	pub fun SDL_GetMouseState(self, x: ?*F32, y: ?*F32) -> SDL_MouseButtonFlags {
+		let f = self.input.sdlGetMouseState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(x, y)
+	}
+
+	pub fun SDL_GetRelativeMouseState(self, x: ?*F32, y: ?*F32) -> SDL_MouseButtonFlags {
+		let f = self.input.sdlGetRelativeMouseState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(x, y)
+	}
+
+	pub fun SDL_GetGlobalMouseState(self, x: ?*F32, y: ?*F32) -> SDL_MouseButtonFlags {
+		let f = self.input.sdlGetGlobalMouseState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(x, y)
+	}
+
+	pub fun SDL_WarpMouseInWindow(self, window: ?*SDL_Window, x: F32, y: F32) {
+		let f = self.input.sdlWarpMouseInWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, x, y)
+	}
+
+	pub fun SDL_ShowCursor(self) -> Bool {
+		let f = self.input.sdlShowCursor
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_HideCursor(self) -> Bool {
+		let f = self.input.sdlHideCursor
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_CursorVisible(self) -> Bool {
+		let f = self.input.sdlCursorVisible
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_SetWindowRelativeMouseMode(self, window: ?*SDL_Window, enabled: Bool) -> Bool {
+		let f = self.input.sdlSetWindowRelativeMouseMode
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, enabled)
+	}
+
+	pub fun SDL_GetWindowRelativeMouseMode(self, window: ?*SDL_Window) -> Bool {
+		let f = self.input.sdlGetWindowRelativeMouseMode
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_OpenGamepad(self, instanceID: SDL_JoystickID) -> ?*SDL_Gamepad {
+		let f = self.input.sdlOpenGamepad
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(instanceID)
+	}
+
+	pub fun SDL_CloseGamepad(self, gamepad: ?*SDL_Gamepad) {
+		let f = self.input.sdlCloseGamepad
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad)
+	}
+
+	pub fun SDL_GetGamepadName(self, gamepad: ?*SDL_Gamepad) -> ?*U8 {
+		let f = self.input.sdlGetGamepadName
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad)
+	}
+
+	pub fun SDL_GetGamepadButton(self, gamepad: ?*SDL_Gamepad, button: SDL_GamepadButton) -> Bool {
+		let f = self.input.sdlGetGamepadButton
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad, button)
+	}
+
+	pub fun SDL_GetGamepadAxis(self, gamepad: ?*SDL_Gamepad, axis: SDL_GamepadAxis) -> I16 {
+		let f = self.input.sdlGetGamepadAxis
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad, axis)
+	}
+
+	pub fun SDL_GamepadConnected(self, gamepad: ?*SDL_Gamepad) -> Bool {
+		let f = self.input.sdlGamepadConnected
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad)
+	}
+
+	pub fun SDL_GetGamepads(self, count: ?*I32) -> ?*SDL_JoystickID {
+		let f = self.input.sdlGetGamepads
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(count)
+	}
+
+	pub fun SDL_HasClipboardText(self) -> Bool {
+		let f = self.input.sdlHasClipboardText
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetClipboardText(self) -> ?*U8 {
+		let f = self.input.sdlGetClipboardText
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_SetClipboardText(self, text: ?*U8) -> Bool {
+		let f = self.input.sdlSetClipboardText
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(text)
+	}
+
+	// --- 2D Renderer / Textures / Surfaces ---
+
+	pub fun SDL_CreateRenderer(self, window: ?*SDL_Window, name: ?*U8) -> ?*SDL_Renderer {
+		let f = self.render.sdlCreateRenderer
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, name)
+	}
+
+	pub fun SDL_DestroyRenderer(self, renderer: ?*SDL_Renderer) {
+		let f = self.render.sdlDestroyRenderer
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer)
+	}
+
+	pub fun SDL_GetRendererName(self, renderer: ?*SDL_Renderer) -> ?*U8 {
+		let f = self.render.sdlGetRendererName
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer)
+	}
+
+	pub fun SDL_SetRenderDrawColor(self, renderer: ?*SDL_Renderer, r: U8, g: U8, b: U8, a: U8) -> Bool {
+		let f = self.render.sdlSetRenderDrawColor
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, r, g, b, a)
+	}
+
+	pub fun SDL_GetRenderDrawColor(self, renderer: ?*SDL_Renderer, r: ?*U8, g: ?*U8, b: ?*U8, a: ?*U8) -> Bool {
+		let f = self.render.sdlGetRenderDrawColor
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, r, g, b, a)
+	}
+
+	pub fun SDL_SetRenderDrawBlendMode(self, renderer: ?*SDL_Renderer, blendMode: SDL_BlendMode) -> Bool {
+		let f = self.render.sdlSetRenderDrawBlendMode
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, blendMode)
+	}
+
+	pub fun SDL_GetRenderDrawBlendMode(self, renderer: ?*SDL_Renderer, blendMode: ?*SDL_BlendMode) -> Bool {
+		let f = self.render.sdlGetRenderDrawBlendMode
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, blendMode)
+	}
+
+	pub fun SDL_RenderClear(self, renderer: ?*SDL_Renderer) -> Bool {
+		let f = self.render.sdlRenderClear
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer)
+	}
+
+	pub fun SDL_RenderPresent(self, renderer: ?*SDL_Renderer) -> Bool {
+		let f = self.render.sdlRenderPresent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer)
+	}
+
+	pub fun SDL_RenderPoint(self, renderer: ?*SDL_Renderer, x: F32, y: F32) -> Bool {
+		let f = self.render.sdlRenderPoint
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, x, y)
+	}
+
+	pub fun SDL_RenderLine(self, renderer: ?*SDL_Renderer, x1: F32, y1: F32, x2: F32, y2: F32) -> Bool {
+		let f = self.render.sdlRenderLine
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, x1, y1, x2, y2)
+	}
+
+	pub fun SDL_RenderRect(self, renderer: ?*SDL_Renderer, rect: ?*SDL_FRect) -> Bool {
+		let f = self.render.sdlRenderRect
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, rect)
+	}
+
+	pub fun SDL_RenderFillRect(self, renderer: ?*SDL_Renderer, rect: ?*SDL_FRect) -> Bool {
+		let f = self.render.sdlRenderFillRect
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, rect)
+	}
+
+	pub fun SDL_RenderTexture(
+		self,
+		renderer: ?*SDL_Renderer,
+		texture: ?*SDL_Texture,
+		srcrect: ?*SDL_FRect,
+		dstrect: ?*SDL_FRect,
+	) -> Bool {
+		let f = self.render.sdlRenderTexture
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, texture, srcrect, dstrect)
+	}
+
+	pub fun SDL_RenderTextureRotated(
+		self,
+		renderer: ?*SDL_Renderer,
+		texture: ?*SDL_Texture,
+		srcrect: ?*SDL_FRect,
+		dstrect: ?*SDL_FRect,
+		angle: F64,
+		center: ?*SDL_FPoint,
+		flip: SDL_FlipMode,
+	) -> Bool {
+		let f = self.render.sdlRenderTextureRotated
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, texture, srcrect, dstrect, angle, center, flip)
+	}
+
+	pub fun SDL_SetRenderClipRect(self, renderer: ?*SDL_Renderer, rect: ?*SDL_Rect) -> Bool {
+		let f = self.render.sdlSetRenderClipRect
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, rect)
+	}
+
+	pub fun SDL_GetRenderClipRect(self, renderer: ?*SDL_Renderer, rect: ?*SDL_Rect) -> Bool {
+		let f = self.render.sdlGetRenderClipRect
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, rect)
+	}
+
+	pub fun SDL_RenderClipEnabled(self, renderer: ?*SDL_Renderer) -> Bool {
+		let f = self.render.sdlRenderClipEnabled
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer)
+	}
+
+	pub fun SDL_SetRenderViewport(self, renderer: ?*SDL_Renderer, rect: ?*SDL_Rect) -> Bool {
+		let f = self.render.sdlSetRenderViewport
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, rect)
+	}
+
+	pub fun SDL_GetRenderViewport(self, renderer: ?*SDL_Renderer, rect: ?*SDL_Rect) -> Bool {
+		let f = self.render.sdlGetRenderViewport
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, rect)
+	}
+
+	pub fun SDL_SetRenderScale(self, renderer: ?*SDL_Renderer, scaleX: F32, scaleY: F32) -> Bool {
+		let f = self.render.sdlSetRenderScale
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, scaleX, scaleY)
+	}
+
+	pub fun SDL_SetRenderLogicalPresentation(
+		self,
+		renderer: ?*SDL_Renderer,
+		w: I32,
+		h: I32,
+		mode: SDL_RendererLogicalPresentation,
+	) -> Bool {
+		let f = self.render.sdlSetRenderLogicalPresentation
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, w, h, mode)
+	}
+
+	pub fun SDL_SetRenderVSync(self, renderer: ?*SDL_Renderer, vsync: I32) -> Bool {
+		let f = self.render.sdlSetRenderVSync
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, vsync)
+	}
+
+	pub fun SDL_SetRenderTarget(self, renderer: ?*SDL_Renderer, texture: ?*SDL_Texture) -> Bool {
+		let f = self.render.sdlSetRenderTarget
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, texture)
+	}
+
+	pub fun SDL_CreateTexture(
+		self,
+		renderer: ?*SDL_Renderer,
+		format: SDL_PixelFormat,
+		access: SDL_TextureAccess,
+		w: I32,
+		h: I32,
+	) -> ?*SDL_Texture {
+		let f = self.render.sdlCreateTexture
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, format, access, w, h)
+	}
+
+	pub fun SDL_CreateTextureFromSurface(self, renderer: ?*SDL_Renderer, surface: ?*SDL_Surface) -> ?*SDL_Texture {
+		let f = self.render.sdlCreateTextureFromSurface
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(renderer, surface)
+	}
+
+	pub fun SDL_DestroyTexture(self, texture: ?*SDL_Texture) {
+		let f = self.render.sdlDestroyTexture
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(texture)
+	}
+
+	pub fun SDL_GetTextureSize(self, texture: ?*SDL_Texture, w: ?*F32, h: ?*F32) -> Bool {
+		let f = self.render.sdlGetTextureSize
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(texture, w, h)
+	}
+
+	pub fun SDL_SetTextureBlendMode(self, texture: ?*SDL_Texture, blendMode: SDL_BlendMode) -> Bool {
+		let f = self.render.sdlSetTextureBlendMode
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(texture, blendMode)
+	}
+
+	pub fun SDL_SetTextureAlphaMod(self, texture: ?*SDL_Texture, alpha: U8) -> Bool {
+		let f = self.render.sdlSetTextureAlphaMod
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(texture, alpha)
+	}
+
+	pub fun SDL_SetTextureColorMod(self, texture: ?*SDL_Texture, r: U8, g: U8, b: U8) -> Bool {
+		let f = self.render.sdlSetTextureColorMod
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(texture, r, g, b)
+	}
+
+	pub fun SDL_UpdateTexture(self, texture: ?*SDL_Texture, rect: ?*SDL_Rect, pixels: ?*ffi.CVoid, pitch: I32) -> Bool {
+		let f = self.render.sdlUpdateTexture
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(texture, rect, pixels, pitch)
+	}
+
+	pub fun SDL_LockTexture(
+		self,
+		texture: ?*SDL_Texture,
+		rect: ?*SDL_Rect,
+		pixels: ?*?*ffi.CVoid,
+		pitch: ?*I32,
+	) -> Bool {
+		let f = self.render.sdlLockTexture
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(texture, rect, pixels, pitch)
+	}
+
+	pub fun SDL_UnlockTexture(self, texture: ?*SDL_Texture) {
+		let f = self.render.sdlUnlockTexture
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(texture)
+	}
+
+	pub fun SDL_CreateSurface(self, width: I32, height: I32, format: SDL_PixelFormat) -> ?*SDL_Surface {
+		let f = self.render.sdlCreateSurface
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(width, height, format)
+	}
+
+	pub fun SDL_DestroySurface(self, surface: ?*SDL_Surface) {
+		let f = self.render.sdlDestroySurface
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(surface)
+	}
+
+	pub fun SDL_FillSurfaceRect(self, dst: ?*SDL_Surface, rect: ?*SDL_Rect, color: U32) -> Bool {
+		let f = self.render.sdlFillSurfaceRect
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(dst, rect, color)
+	}
+
+	pub fun SDL_BlitSurface(
+		self,
+		src: ?*SDL_Surface,
+		srcrect: ?*SDL_Rect,
+		dst: ?*SDL_Surface,
+		dstrect: ?*SDL_Rect,
+	) -> Bool {
+		let f = self.render.sdlBlitSurface
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(src, srcrect, dst, dstrect)
+	}
+
+	// --- Audio devices & streams ---
+
+	pub fun SDL_OpenAudioDeviceStream(
+		self,
+		devid: SDL_AudioDeviceID,
+		spec: ?*SDL_AudioSpec,
+		callback: ?*ffi.CVoid,
+		userdata: ?*ffi.CVoid,
+	) -> ?*SDL_AudioStream {
+		let f = self.audio.sdlOpenAudioDeviceStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid, spec, callback, userdata)
+	}
+
+	pub fun SDL_OpenAudioDevice(self, devid: SDL_AudioDeviceID, spec: ?*SDL_AudioSpec) -> SDL_AudioDeviceID {
+		let f = self.audio.sdlOpenAudioDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid, spec)
+	}
+
+	pub fun SDL_CloseAudioDevice(self, devid: SDL_AudioDeviceID) {
+		let f = self.audio.sdlCloseAudioDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid)
+	}
+
+	pub fun SDL_CreateAudioStream(self, srcSpec: ?*SDL_AudioSpec, dstSpec: ?*SDL_AudioSpec) -> ?*SDL_AudioStream {
+		let f = self.audio.sdlCreateAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(srcSpec, dstSpec)
+	}
+
+	pub fun SDL_DestroyAudioStream(self, stream: ?*SDL_AudioStream) {
+		let f = self.audio.sdlDestroyAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_PutAudioStreamData(self, stream: ?*SDL_AudioStream, buf: ?*ffi.CVoid, len: I32) -> Bool {
+		let f = self.audio.sdlPutAudioStreamData
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream, buf, len)
+	}
+
+	pub fun SDL_GetAudioStreamData(self, stream: ?*SDL_AudioStream, buf: ?*ffi.CVoid, len: I32) -> I32 {
+		let f = self.audio.sdlGetAudioStreamData
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream, buf, len)
+	}
+
+	pub fun SDL_GetAudioStreamQueued(self, stream: ?*SDL_AudioStream) -> I32 {
+		let f = self.audio.sdlGetAudioStreamQueued
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_GetAudioStreamAvailable(self, stream: ?*SDL_AudioStream) -> I32 {
+		let f = self.audio.sdlGetAudioStreamAvailable
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_ClearAudioStream(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlClearAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_FlushAudioStream(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlFlushAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_BindAudioStream(self, devid: SDL_AudioDeviceID, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlBindAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid, stream)
+	}
+
+	pub fun SDL_UnbindAudioStream(self, stream: ?*SDL_AudioStream) {
+		let f = self.audio.sdlUnbindAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_ResumeAudioStreamDevice(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlResumeAudioStreamDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_PauseAudioStreamDevice(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlPauseAudioStreamDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_AudioStreamDevicePaused(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlAudioStreamDevicePaused
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_SetAudioStreamGain(self, stream: ?*SDL_AudioStream, gain: F32) -> Bool {
+		let f = self.audio.sdlSetAudioStreamGain
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream, gain)
+	}
+
+	pub fun SDL_GetAudioStreamGain(self, stream: ?*SDL_AudioStream) -> F32 {
+		let f = self.audio.sdlGetAudioStreamGain
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_ResumeAudioDevice(self, devid: SDL_AudioDeviceID) -> Bool {
+		let f = self.audio.sdlResumeAudioDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid)
+	}
+
+	pub fun SDL_PauseAudioDevice(self, devid: SDL_AudioDeviceID) -> Bool {
+		let f = self.audio.sdlPauseAudioDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid)
+	}
+
+	// --- Timers / PerfCounter / MessageBox / Vulkan / Metal ---
+
+	pub fun SDL_GetTicks(self) -> U64 {
+		let f = self.platform.sdlGetTicks
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetTicksNS(self) -> U64 {
+		let f = self.platform.sdlGetTicksNS
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetPerformanceCounter(self) -> U64 {
+		let f = self.platform.sdlGetPerformanceCounter
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetPerformanceFrequency(self) -> U64 {
+		let f = self.platform.sdlGetPerformanceFrequency
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_Delay(self, ms: U32) {
+		let f = self.platform.sdlDelay
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(ms)
+	}
+
+	pub fun SDL_DelayNS(self, ns: U64) {
+		let f = self.platform.sdlDelayNS
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(ns)
+	}
+
+	pub fun SDL_ShowSimpleMessageBox(
+		self,
+		flags: SDL_MessageBoxFlags,
+		title: ?*U8,
+		message: ?*U8,
+		window: ?*SDL_Window,
+	) -> Bool {
+		let f = self.platform.sdlShowSimpleMessageBox
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(flags, title, message, window)
+	}
+
+	pub fun SDL_Vulkan_LoadLibrary(self, path: ?*U8) -> Bool {
+		let f = self.platform.sdlVulkanLoadLibrary
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(path)
+	}
+
+	pub fun SDL_Vulkan_UnloadLibrary(self) {
+		let f = self.platform.sdlVulkanUnloadLibrary
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_Vulkan_GetVkGetInstanceProcAddr(self) -> ?*ffi.CVoid {
+		let f = self.platform.sdlVulkanGetVkGetInstanceProcAddr
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_Vulkan_GetInstanceExtensions(self, count: ?*U32) -> ?*?*U8 {
+		let f = self.platform.sdlVulkanGetInstanceExtensions
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(count)
+	}
+
+	pub fun SDL_Vulkan_CreateSurface(
+		self,
+		window: ?*SDL_Window,
+		instance: VkInstance,
+		allocator: ?*ffi.CVoid,
+		surface: ?*U64,
+	) -> Bool {
+		let f = self.platform.sdlVulkanCreateSurface
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, instance, allocator, surface)
+	}
+
+	pub fun SDL_Vulkan_DestroySurface(self, instance: VkInstance, surface: VkSurfaceKHR, allocator: ?*ffi.CVoid) {
+		let f = self.platform.sdlVulkanDestroySurface
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(instance, surface, allocator)
+	}
+
+	pub fun SDL_Metal_CreateView(self, window: ?*SDL_Window) -> SDL_MetalView {
+		let f = self.platform.sdlMetalCreateView
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_Metal_DestroyView(self, view: SDL_MetalView) {
+		let f = self.platform.sdlMetalDestroyView
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(view)
+	}
+
+	pub fun SDL_Metal_GetLayer(self, view: SDL_MetalView) -> ?*ffi.CVoid {
+		let f = self.platform.sdlMetalGetLayer
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(view)
+	}
+}
