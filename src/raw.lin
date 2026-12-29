@@ -172,7 +172,7 @@ pub const SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK: I64 = 4294967295
 pub const SDL_AUDIO_DEVICE_DEFAULT_RECORDING: I64 = 4294967294
 
 // --- Event types ---
-pub type SDL_EventType = I32
+pub alias SDL_EventType = I32
 pub const SDL_EVENT_FIRST: I32 = 0
 pub const SDL_EVENT_QUIT: I32 = 256
 pub const SDL_EVENT_TERMINATING: I32 = 257
@@ -215,7 +215,7 @@ pub const SDL_EVENT_USER: I32 = 32768
 pub const SDL_EVENT_LAST: I32 = 65535
 
 // --- Audio formats ---
-pub type SDL_AudioFormat = I32
+pub alias SDL_AudioFormat = I32
 pub const SDL_AUDIO_UNKNOWN: I32 = 0
 pub const SDL_AUDIO_U8: I32 = 8
 pub const SDL_AUDIO_S8: I32 = 32776
@@ -227,7 +227,7 @@ pub const SDL_AUDIO_F32LE: I32 = 33056
 pub const SDL_AUDIO_F32BE: I32 = 37152
 
 // --- Blend modes ---
-pub type SDL_BlendMode = U32
+pub alias SDL_BlendMode = U32
 pub const SDL_BLENDMODE_NONE: SDL_BlendMode = 0x00000000
 pub const SDL_BLENDMODE_BLEND: SDL_BlendMode = 0x00000001
 pub const SDL_BLENDMODE_ADD: SDL_BlendMode = 0x00000002
@@ -238,7 +238,7 @@ pub const SDL_BLENDMODE_ADD_PREMULTIPLIED: SDL_BlendMode = 0x00000020
 pub const SDL_BLENDMODE_INVALID: SDL_BlendMode = 0x7FFFFFFF
 
 // --- Pixel formats ---
-pub type SDL_PixelFormat = U32
+pub alias SDL_PixelFormat = U32
 pub const SDL_PIXELFORMAT_UNKNOWN: SDL_PixelFormat = 0
 pub const SDL_PIXELFORMAT_ARGB8888: SDL_PixelFormat = 0x16362004
 pub const SDL_PIXELFORMAT_RGBA8888: SDL_PixelFormat = 0x16462004
@@ -246,19 +246,19 @@ pub const SDL_PIXELFORMAT_ABGR8888: SDL_PixelFormat = 0x16762004
 pub const SDL_PIXELFORMAT_BGRA8888: SDL_PixelFormat = 0x16862004
 
 // --- Texture access ---
-pub type SDL_TextureAccess = I32
+pub alias SDL_TextureAccess = I32
 pub const SDL_TEXTUREACCESS_STATIC: SDL_TextureAccess = 0
 pub const SDL_TEXTUREACCESS_STREAMING: SDL_TextureAccess = 1
 pub const SDL_TEXTUREACCESS_TARGET: SDL_TextureAccess = 2
 
 // --- Flip mode ---
-pub type SDL_FlipMode = I32
+pub alias SDL_FlipMode = I32
 pub const SDL_FLIP_NONE: SDL_FlipMode = 0
 pub const SDL_FLIP_HORIZONTAL: SDL_FlipMode = 1
 pub const SDL_FLIP_VERTICAL: SDL_FlipMode = 2
 
 // --- Renderer logical presentation ---
-pub type SDL_RendererLogicalPresentation = I32
+pub alias SDL_RendererLogicalPresentation = I32
 pub const SDL_LOGICAL_PRESENTATION_DISABLED: SDL_RendererLogicalPresentation = 0
 pub const SDL_LOGICAL_PRESENTATION_STRETCH: SDL_RendererLogicalPresentation = 1
 pub const SDL_LOGICAL_PRESENTATION_LETTERBOX: SDL_RendererLogicalPresentation = 2
@@ -266,48 +266,48 @@ pub const SDL_LOGICAL_PRESENTATION_OVERSCAN: SDL_RendererLogicalPresentation = 3
 pub const SDL_LOGICAL_PRESENTATION_INTEGER_SCALE: SDL_RendererLogicalPresentation = 4
 
 // --- Message box flags ---
-pub type SDL_MessageBoxFlags = U32
+pub alias SDL_MessageBoxFlags = U32
 pub const SDL_MESSAGEBOX_ERROR: SDL_MessageBoxFlags = 0x00000010
 pub const SDL_MESSAGEBOX_WARNING: SDL_MessageBoxFlags = 0x00000020
 pub const SDL_MESSAGEBOX_INFORMATION: SDL_MessageBoxFlags = 0x00000040
 
 // --- Opaque C handles ---
-pub type SDL_Window = ffi.CVoid
-pub type SDL_Renderer = ffi.CVoid
-pub type SDL_Texture = ffi.CVoid
-pub type SDL_Surface = ffi.CVoid
-pub type SDL_AudioStream = ffi.CVoid
-pub type SDL_Gamepad = ffi.CVoid
+pub alias SDL_Window = ffi.CVoid
+pub alias SDL_Renderer = ffi.CVoid
+pub alias SDL_Texture = ffi.CVoid
+pub alias SDL_Surface = ffi.CVoid
+pub alias SDL_AudioStream = ffi.CVoid
+pub alias SDL_Gamepad = ffi.CVoid
 
 // --- Primitive SDL3 typedefs ---
-pub type Sint8 = I8
-pub type Uint8 = U8
-pub type Sint16 = I16
-pub type Uint16 = U16
-pub type Sint32 = I32
-pub type Uint32 = U32
-pub type Sint64 = I64
-pub type Uint64 = U64
-pub type SDL_InitFlags = U32
-pub type SDL_PropertiesID = U32
-pub type SDL_HintPriority = I32
-pub type SDL_DisplayID = U32
-pub type SDL_WindowID = U32
-pub type SDL_WindowFlags = U64
-pub type SDL_KeyboardID = U32
-pub type SDL_MouseID = U32
-pub type SDL_JoystickID = U32
-pub type SDL_MouseButtonFlags = U32
-pub type SDL_Keycode = U32
-pub type SDL_Keymod = U16
-pub type SDL_Scancode = I32
-pub type SDL_MouseWheelDirection = I32
-pub type SDL_AudioDeviceID = U32
-pub type SDL_GamepadButton = I32
-pub type SDL_GamepadAxis = I32
-pub type SDL_MetalView = ?*ffi.CVoid
-pub type VkInstance = ?*ffi.CVoid
-pub type VkSurfaceKHR = U64
+pub alias Sint8 = I8
+pub alias Uint8 = U8
+pub alias Sint16 = I16
+pub alias Uint16 = U16
+pub alias Sint32 = I32
+pub alias Uint32 = U32
+pub alias Sint64 = I64
+pub alias Uint64 = U64
+pub alias SDL_InitFlags = U32
+pub alias SDL_PropertiesID = U32
+pub alias SDL_HintPriority = I32
+pub alias SDL_DisplayID = U32
+pub alias SDL_WindowID = U32
+pub alias SDL_WindowFlags = U64
+pub alias SDL_KeyboardID = U32
+pub alias SDL_MouseID = U32
+pub alias SDL_JoystickID = U32
+pub alias SDL_MouseButtonFlags = U32
+pub alias SDL_Keycode = U32
+pub alias SDL_Keymod = U16
+pub alias SDL_Scancode = I32
+pub alias SDL_MouseWheelDirection = I32
+pub alias SDL_AudioDeviceID = U32
+pub alias SDL_GamepadButton = I32
+pub alias SDL_GamepadAxis = I32
+pub alias SDL_MetalView = ?*ffi.CVoid
+pub alias VkInstance = ?*ffi.CVoid
+pub alias VkSurfaceKHR = U64
 
 // --- C ABI event structs ---
 
