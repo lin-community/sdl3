@@ -560,124 +560,13 @@ fun LoadApiFromHandle(handle: dynload.DynHandle, path: String) -> ^Api ! dynload
 	})
 }
 
-// WORKAROUND(lin): `dynload.SafeRegistry.LoadCandidates` uses `var published = false; defer { if !published { Close(handle) } }`,
-// which triggers a lin 0.22.0-dev bug where `defer` captures mutable `Bool` locals by value (`false`),
-// causing `dlclose` even after `published = true` and SIGSEGV on the next FFI call.
-// This local registry uses `dynload.Open`/`Sym`/`Close`/`LoaderLock` directly without a mutable-flag `defer`.
-struct SdlRegistryEntry {
-	handle: dynload.DynHandle
-	api: ^Api
-	path: String
-}
-
-struct SdlRegistryInner {
-	lock: dynload.LoaderLock
-	current: ?SdlRegistryEntry
-	retired: List[dynload.DynHandle]
-}
-
-struct SdlRegistry {
-	inner: ^SdlRegistryInner
-}
-
-def SdlRegistry {
-	fun New() -> SdlRegistry {
-		SdlRegistry{
-			inner: box SdlRegistryInner{ lock: dynload.LoaderLock.New(); current: .None; retired: [] }
-		}
-	}
-
-	fun Current(self) -> ?^Api {
-		let inner = self.inner
-		inner.lock.Acquire()
-		defer {
-			inner.lock.Release()
-		}
-		match inner.current {
-			.Some(entry) => .Some(entry.api)
-			.None => .None
-		}
-	}
-
-	fun CurrentPath(self) -> String {
-		let inner = self.inner
-		inner.lock.Acquire()
-		defer {
-			inner.lock.Release()
-		}
-		match inner.current {
-			.Some(entry) => entry.path
-			.None => ""
-		}
-	}
-
-	fun Publish(self, handle: dynload.DynHandle, path: String, api: ^Api) {
-		let inner = self.inner
-		inner.lock.Acquire()
-		defer {
-			inner.lock.Release()
-		}
-		match inner.current {
-			.Some(old) => inner.retired.Push(old.handle)
-			.None => {}
-		}
-		inner.current = .Some(SdlRegistryEntry{ handle: handle; api: api; path: path })
-	}
-
-	fun LoadCandidates(self, candidates: List[String]) -> ^Api ! dynload.DynError {
-		if candidates.Len() == 0 {
-			return .Err(dynload.DynError.New(.NoCandidates, "no dynamic library candidates supplied"))
-		}
-		var tried = ""
-		var resolverErr: ?dynload.DynError = .None
-		var openErr: ?dynload.DynError = .None
-		var i: I64 = 0
-		for i < candidates.Len() {
-			let cand = candidates[i]
-			if tried != "" {
-				tried = tried + ", "
-			}
-			tried = tried + cand
-			match dynload.Open(cand) {
-				.Ok(handle) => {
-					match LoadApiFromHandle(handle, cand) {
-						.Ok(api) => {
-							self.Publish(handle, cand, api)
-							return .Ok(api)
-						}
-						.Err(err) => {
-							dynload.Close(handle)
-							if resolverErr == .None {
-								resolverErr = .Some(err)
-							}
-						}
-					}
-				}
-				.Err(err) => {
-					if openErr == .None {
-						openErr = .Some(err)
-					}
-				}
-			}
-			i += 1
-		}
-		if let .Some(err) = resolverErr {
-			return .Err(dynload.DynError.New(err.kind, err.message + " (tried: " + tried + ")"))
-		}
-		if let .Some(err) = openErr {
-			return .Err(dynload.DynError.New(err.kind, err.message + " (tried: " + tried + ")"))
-		}
-		.Err(dynload.DynError.New(.NoCandidates, "no dynamic library candidate succeeded (tried: " + tried + ")"))
-	}
-}
-
-// SAFETY: Initialized once and never reassigned; inner state is synchronized by SdlRegistry.
-unsafe var gApiRegistry: SdlRegistry = SdlRegistry.New()
+// SAFETY: Initialized once and never reassigned; inner state is synchronized by dynload.SafeRegistry.
+unsafe var gApiRegistry: dynload.SafeRegistry[^Api] = dynload.SafeRegistry[^Api].New()
 // SAFETY: Initialized once and never reassigned; synchronization is provided by dynload.LoaderLock.
 unsafe var gInitLock: dynload.LoaderLock = dynload.LoaderLock.New()
 
-fun ApiRegistry() -> SdlRegistry {
-	// SAFETY: Returns the immutable global SdlRegistry handle; all mutations are synchronized internally.
+fun ApiRegistry() -> dynload.SafeRegistry[^Api] {
+	// SAFETY: Returns the immutable global SafeRegistry handle; all mutations are synchronized internally.
 	unsafe gApiRegistry
 }
 
@@ -687,8 +576,8 @@ fun InitLock() -> dynload.LoaderLock {
 }
 
 fun LoadApiUncached(overridePath: String) -> ^Api ! LoadError {
-	let temp = SdlRegistry.New()
-	match temp.LoadCandidates(CandidateLibraryPaths(overridePath)) {
+	let temp = dynload.SafeRegistry[^Api].New()
+	match temp.LoadCandidates(CandidateLibraryPaths(overridePath), LoadApiFromHandle) {
 		.Ok(api) => .Ok(api)
 		.Err(err) => .Err(MapDynError(err))
 	}
@@ -699,7 +588,7 @@ fun LoadDefaultLocked() -> ^Api ! LoadError {
 	if let .Some(cached) = reg.Current() {
 		return .Ok(cached)
 	}
-	match reg.LoadCandidates(CandidateLibraryPaths("")) {
+	match reg.LoadCandidates(CandidateLibraryPaths(""), LoadApiFromHandle) {
 		.Ok(api) => .Ok(api)
 		.Err(err) => .Err(MapDynError(err))
 	}
@@ -726,11 +615,7 @@ pub fun LoadLibraryFrom(path: String) -> Unit ! LoadError {
 		lock.Release()
 	}
 	let reg = ApiRegistry()
-	if path == "" {
-		_ = try LoadDefaultLocked()
-		return .Ok(.())
-	}
-	match reg.LoadCandidates(CandidateLibraryPaths(path)) {
+	match reg.LoadCandidates(CandidateLibraryPaths(path), LoadApiFromHandle) {
 		.Ok(_) => .Ok(.())
 		.Err(err) => .Err(MapDynError(err))
 	}

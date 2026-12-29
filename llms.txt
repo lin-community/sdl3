@@ -1,0 +1,691 @@
+# Lin Programming Language — LLM Reference (lin 0.22.0-rc.1)
+
+> Auto-generated directly from the compiler's embedded prelude SSOT and source ASTs (`lin doc --format llms`).
+
+## Syntax & Anti-Hallucination Quick Reference
+- **Declarations**: `fun Name(a: I64, b: String) -> I64 { ... }`, `let x = 1` (immutable), `var y = 2` (mutable), `const N = 10`. Visibility: `pub`, `internal`, or private by default. No `fn`, `mut`, `:=`, or mandatory semicolons.
+- **Methods & Traits**: `def Point { pub fun Len(self) -> F64 { ... }; pub fun Move(var self, dx: F64) { ... } }` and `def Point: ToString { ... }` (use `def`, NOT `impl`).
+- **Types & Generics**: `I8/I16/I32/I64/I128/ISize`, `U8/U16/U32/U64/U128/USize`, `F16/F32/F64`, `Bool`, `Char`, `String`, `Unit` (`F16`/`I128`/`U128` are non-FFI-safe across `@Extern`/`@Export`). Generics use brackets: `List[T]`, `Map[K, V]`, `Set[T]`, `?T` (`Option[T]`), `T ! E` (`Result[T, E]`), `^T` (heap ref), `*T` (unsafe raw ptr).
+- **Literals & Strings**: list `[1, 2]`, map `["k": 1]`, empty map `[:]`, struct `Point{ x: 1; y: 2 }` (separate inline fields with `;` or newlines, NOT `,`), byte literal `b'a'`, string interpolation `"hi ${name}"`, multiline indent-stripped `"""..."""` (content begins on next line), and raw strings `#"no "escape""#` / `#"""..."""#`.
+- **Control Flow**: `if cond { ... } else { ... }`, `if let .Some(v) = opt { ... }`, `for x in xs { ... }`, `for cond { ... }` (NO `while` keyword), `match v { .Ok(x) => x; .Err(e) => ... }`, `defer { ... }`.
+- **Error Handling**: `Result[T, E]` is written `T ! E` with `.Ok(v)` / `.Err(e)`. Propagate errors with prefix `try expr` (NOT postfix `?`). Coalesce `?T` with `opt ?? fallback`.
+- **Concurrency**: `let tk = spawn { ... }; tk.Join()`, `Channel[T].New(cap)` (`ch <- v`, `<-ch`), `Mutex[T].New(init)` (`.With[R]((st) => ...)` / `.Get()` / `.Set(v)`).
+- **Attributes & Testing**: `@Test fun TestFoo(t: ^testing.Test)`, `@Bench fun BenchFoo(b: ^testing.Bench)`, `@Derive(.Ord, .ToString)`, `@When(BuildTarget.OS == .Windows)`, `@file:When(...)`, `@Embed("file")`, `@Extern("sym", abi: "c")`.
+- **Machine-Readable CLI**: `lin check --format json`, `lin build --format json`, `lin test --format json`, `lin inspect --format json`, `lin targets --format json`, `lin doc --format llms`, `lin mcp`.
+
+## Module `sdl3`
+Idiomatic `AudioStream` and `AudioDevice` wrappers for SDL3 audio playback/recording.
+- `pub struct AudioStream { /* private fields */ }` — Managed SDL3 audio stream handle.
+- `pub struct AudioDevice { /* private fields */ }` — Managed SDL3 audio device handle.
+- `pub fun AudioStream.Destroy(self)` — Destroys the underlying `SDL_AudioStream` (idempotent; safe to call from `defer`).
+- `pub fun AudioStream.Close(self)` — Alias for `Destroy()`.
+- `pub fun AudioStream.IsValid(self) -> Bool` — Returns `true` if the audio stream handle has not been destroyed.
+- `pub fun AudioStream.RawPtr(self) -> Option[*SDL_AudioStream]` — Returns the raw `SDL_AudioStream` pointer, or `.None` if destroyed.
+- `pub fun AudioStream.PutRawData(self, buf: *ffi.CVoid, len: I32) -> Result[Unit,SdlError]` — Queues raw audio bytes into the stream.
+- `pub fun AudioStream.PutData(self, data: List[U8]) -> Result[Unit,SdlError]` — Feeds `data` directly to `SDL_PutAudioStreamData` (SDL copies the bytes synchronously).
+- `pub fun AudioStream.GetRawData(self, buf: *ffi.CVoid, len: I32) -> Result[I32,SdlError]` — Reads up to `len` converted/resampled bytes into `buf`, returning bytes read.
+- `pub fun AudioStream.GetData(self, maxBytes: I32) -> Result[List[U8],SdlError]` — Reads up to `maxBytes` from the stream into a new `List[U8]`.
+- `pub fun AudioStream.GetQueued(self) -> Result[I32,SdlError]` — Returns the number of queued input bytes awaiting conversion or playback.
+- `pub fun AudioStream.GetAvailable(self) -> Result[I32,SdlError]` — Returns the number of converted bytes currently available to read.
+- `pub fun AudioStream.Clear(self) -> Result[Unit,SdlError]` — Discards any pending data in the stream.
+- `pub fun AudioStream.Flush(self) -> Result[Unit,SdlError]` — Signals that no more input is coming so remaining buffered frames can be read.
+- `pub fun AudioStream.BindToDevice(self, deviceId: SDL_AudioDeviceID) -> Result[Unit,SdlError]` — Binds this stream to an open audio device.
+- `pub fun AudioStream.Unbind(self)` — Unbinds this stream from its currently bound audio device.
+- `pub fun AudioStream.Resume(self) -> Result[Unit,SdlError]` — Resumes playback/recording on the device bound to this audio stream.
+- `pub fun AudioStream.Pause(self) -> Result[Unit,SdlError]` — Pauses playback/recording on the device bound to this audio stream.
+- `pub fun AudioStream.IsDevicePaused(self) -> Result[Bool,SdlError]` — Returns `true` if the device bound to this audio stream is paused.
+- `pub fun AudioStream.SetGain(self, gain: F32) -> Result[Unit,SdlError]` — Sets the linear output gain multiplier (`1.0` = unity).
+- `pub fun AudioStream.GetGain(self) -> Result[F32,SdlError]` — Returns the current linear output gain multiplier.
+- `pub fun AudioDevice.Close(self)` — Closes the underlying audio device (idempotent; safe from `defer`).
+- `pub fun AudioDevice.Destroy(self)` — Alias for `Close()`.
+- `pub fun AudioDevice.IsValid(self) -> Bool` — Returns `true` if this device handle is still open.
+- `pub fun AudioDevice.Id(self) -> SDL_AudioDeviceID` — Returns the numeric `SDL_AudioDeviceID`.
+- `pub fun AudioDevice.BindStream(self, stream: AudioStream) -> Result[Unit,SdlError]` — Binds `stream` to this audio device.
+- `pub fun AudioDevice.Resume(self) -> Result[Unit,SdlError]` — Resumes playback/recording on this audio device.
+- `pub fun AudioDevice.Pause(self) -> Result[Unit,SdlError]` — Pauses playback/recording on this audio device.
+- `pub struct Context { /* private fields */ }` — Active SDL3 subsystem context.
+- `pub fun Init(flags: SDL_InitFlags) -> Result[Context,SdlError]` — Loads SDL3 (respecting `LIN_SDL3_LIB`) and initializes the requested subsystems.
+- `pub fun InitWithLibrary(libPath: String, flags: SDL_InitFlags) -> Result[Context,SdlError]` — Loads SDL3 from `libPath` (or default search order when `""`) and initializes `flags`.
+- `pub fun Quit()` — Explicitly shuts down all initialized SDL3 subsystems globally if the library has been loaded.
+- `pub fun GetVersion() -> Result[Version,SdlError]` — Returns the linked SDL3 runtime `Version`.
+- `pub fun GetError() -> Result[String,SdlError]` — Returns the latest SDL3 error message string.
+- `pub fun ClearError() -> Result[Bool,SdlError]` — Clears the current SDL3 error message.
+- `pub fun GetTicks() -> Result[U64,SdlError]` — Returns milliseconds elapsed since SDL library initialization.
+- `pub fun GetTicksNS() -> Result[U64,SdlError]` — Returns nanoseconds elapsed since SDL library initialization.
+- `pub fun Delay(ms: U32) -> Result[Unit,SdlError]` — Sleeps for `ms` milliseconds via `SDL_Delay`.
+- `pub fun DelayNS(ns: U64) -> Result[Unit,SdlError]` — Sleeps for `ns` nanoseconds via `SDL_DelayNS`.
+- `pub fun Context.Quit(self)` — Shuts down only the SDL3 subsystems initialized by this context (idempotent; safe from `defer`).
+- `pub fun Context.Close(self)` — Alias for `Quit()`.
+- `pub fun Context.IsActive(self) -> Bool` — Returns `true` if this context has not yet been quit.
+- `pub fun Context.RawApi(self) -> ^Api` — Returns the underlying raw `Api` vtable.
+- `pub fun Context.Flags(self) -> SDL_InitFlags` — Returns the init flags passed when creating this context.
+- `pub fun Context.InitSubSystem(self, flags: SDL_InitFlags) -> Result[Unit,SdlError]` — Initializes additional subsystems on this context.
+- `pub fun Context.QuitSubSystem(self, flags: SDL_InitFlags)` — Shuts down specific subsystems initialized on this context.
+- `pub fun Context.Version(self) -> Version` — Returns the linked SDL3 runtime `Version`.
+- `pub fun Context.Revision(self) -> String` — Returns the SDL3 revision string.
+- `pub fun Context.Platform(self) -> String` — Returns the runtime platform name.
+- `pub fun Context.WasInit(self, flags: SDL_InitFlags) -> SDL_InitFlags` — Queries which subsystems in `flags` are currently initialized.
+- `pub fun Context.LastError(self) -> String` — Returns the latest SDL3 error message.
+- `pub fun Context.ClearError(self) -> Bool` — Clears the latest SDL3 error message.
+- `pub fun Context.SetError(self, message: String) -> Result[Bool,SdlError]` — Sets the SDL3 thread-local error message safely.
+- `pub fun Context.SetHint(self, name: String, value: String) -> Result[Bool,SdlError]` — Sets an SDL3 configuration hint with normal priority.
+- `pub fun Context.SetHintWithPriority(self, name: String, value: String, priority: SDL_HintPriority) -> Result[Bool,SdlError]` — Sets an SDL3 configuration hint with explicit priority.
+- `pub fun Context.GetHint(self, name: String) -> Result[String,SdlError]` — Reads an SDL3 configuration hint value.
+- `pub fun Context.GetHintBoolean(self, name: String, defaultValue: Bool) -> Result[Bool,SdlError]` — Reads an SDL3 configuration hint as a boolean.
+- `pub fun Context.ResetHints(self)` — Resets all SDL3 configuration hints to default values.
+- `pub fun Context.CreateProperties(self) -> Result[Properties,SdlError]` — Creates a managed `Properties` group.
+- `pub fun Context.CreateWindow(self, title: String, width: I32, height: I32, flags: SDL_WindowFlags) -> Result[Window,SdlError]` — Creates a new `Window` with title, dimensions, and `SDL_WindowFlags`.
+- `pub fun Context.GetDisplays(self) -> List[SDL_DisplayID]` — Returns all currently connected display IDs.
+- `pub fun Context.GetPrimaryDisplay(self) -> SDL_DisplayID` — Returns the primary display ID.
+- `pub fun Context.GetDisplayBounds(self, displayId: SDL_DisplayID) -> Result[SDL_Rect,SdlError]` — Queries the desktop bounds rectangle for `displayId`.
+- `pub fun Context.GetDisplayUsableBounds(self, displayId: SDL_DisplayID) -> Result[SDL_Rect,SdlError]` — Queries the usable desktop bounds (excluding docks/menu bars) for `displayId`.
+- `pub fun Context.GetDisplayContentScale(self, displayId: SDL_DisplayID) -> F32` — Returns the content scale factor for `displayId`.
+- `pub fun Context.GetDisplayName(self, displayId: SDL_DisplayID) -> String` — Returns the human-readable name for `displayId`.
+- `pub fun Context.GetDisplayInfo(self, displayId: SDL_DisplayID) -> Result[DisplayInfo,SdlError]` — Queries combined metadata for `displayId`.
+- `pub fun Context.OpenAudioDeviceStream(self, deviceId: SDL_AudioDeviceID, spec: SDL_AudioSpec) -> Result[AudioStream,SdlError]` — Opens an audio device stream with the given `deviceId` (e.g. `SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK as U32`) and `spec`.
+- `pub fun Context.OpenAudioDevice(self, deviceId: SDL_AudioDeviceID, spec: Option[SDL_AudioSpec]) -> Result[AudioDevice,SdlError]` — Opens a standalone audio device handle.
+- `pub fun Context.CreateAudioStream(self, srcSpec: SDL_AudioSpec, dstSpec: SDL_AudioSpec) -> Result[AudioStream,SdlError]` — Creates a standalone audio conversion/buffering stream not yet bound to a device.
+- `pub fun Context.PollEvent(self) -> Option[Event]` — Polls for currently pending events, returning `.Some(event)` if available.
+- `pub fun Context.WaitEvent(self) -> Result[Event,SdlError]` — Waits indefinitely for the next available event.
+- `pub fun Context.WaitEventTimeout(self, timeoutMs: I32) -> Option[Event]` — Waits up to `timeoutMs` milliseconds for the next available event.
+- `pub fun Context.PushEvent(self, event: Event) -> Result[Unit,SdlError]` — Pushes an event onto the SDL event queue.
+- `pub fun Context.PumpEvents(self)` — Pumps the event loop, gathering pending OS input events.
+- `pub fun Context.FlushEvent(self, eventType: U32)` — Discards all pending events of `eventType`.
+- `pub fun Context.HasEvent(self, eventType: U32) -> Bool` — Returns `true` if at least one event of `eventType` is queued.
+- `pub fun Context.GetKeyName(self, key: SDL_Keycode) -> String` — Returns a human-readable name for a keycode.
+- `pub fun Context.GetScancodeName(self, scancode: SDL_Scancode) -> String` — Returns a human-readable name for a scancode.
+- `pub fun Context.GetMouseState(self) -> MouseState` — Returns the current mouse button bitmask and cursor coordinates.
+- `pub fun Context.GetRelativeMouseState(self) -> MouseState` — Returns the mouse button bitmask and relative delta since the last call.
+- `pub fun Context.GetGlobalMouseState(self) -> MouseState` — Returns the mouse button bitmask and global desktop cursor coordinates.
+- `pub fun Context.ShowCursor(self) -> Result[Unit,SdlError]` — Shows the OS cursor.
+- `pub fun Context.HideCursor(self) -> Result[Unit,SdlError]` — Hides the OS cursor.
+- `pub fun Context.CursorVisible(self) -> Bool` — Returns `true` if the OS cursor is currently visible.
+- `pub fun Context.GetModState(self) -> SDL_Keymod` — Returns the current keyboard modifier bitmask (`SDL_Keymod`).
+- `pub fun Context.GetGamepads(self) -> List[SDL_JoystickID]` — Returns instance IDs of all currently connected gamepads.
+- `pub fun Context.OpenGamepad(self, instanceId: SDL_JoystickID) -> Result[Gamepad,SdlError]` — Opens a connected gamepad by its joystick instance ID.
+- `pub fun Context.HasClipboardText(self) -> Bool` — Returns `true` if the system clipboard contains non-empty UTF-8 text.
+- `pub fun Context.GetClipboardText(self) -> String` — Reads the current system clipboard UTF-8 text (freeing SDL's buffer via `SDL_free`).
+- `pub fun Context.SetClipboardText(self, text: String) -> Result[Unit,SdlError]` — Replaces the system clipboard UTF-8 text.
+- `pub fun Context.ShowSimpleMessageBox(self, flags: SDL_MessageBoxFlags, title: String, message: String, window: Option[Window]) -> Result[Unit,SdlError]` — Displays a simple modal message box.
+- `pub fun Context.VulkanLoadLibrary(self, path: String) -> Result[Unit,SdlError]` — Loads the Vulkan loader library (pass `""` for the platform default).
+- `pub fun Context.VulkanUnloadLibrary(self)` — Unloads the Vulkan loader library.
+- `pub fun Context.VulkanGetInstanceProcAddr(self) -> Option[*ffi.CVoid]` — Returns the `vkGetInstanceProcAddr` function pointer, if loaded.
+- `pub fun Context.VulkanGetInstanceExtensions(self) -> List[String]` — Returns the required Vulkan instance extension names for window surface creation.
+- `pub fun Context.VulkanDestroySurface(self, instance: VkInstance, surface: VkSurfaceKHR, allocator: Option[*ffi.CVoid])` — Destroys a Vulkan surface created via `Window.CreateVulkanSurface`.
+- `pub fun Context.GetTicks(self) -> U64` — Returns milliseconds elapsed since SDL initialization.
+- `pub fun Context.GetTicksNS(self) -> U64` — Returns nanoseconds elapsed since SDL initialization.
+- `pub fun Context.Delay(self, ms: U32)` — Sleeps for `ms` milliseconds.
+- `pub fun Context.DelayNS(self, ns: U64)` — Sleeps for `ns` nanoseconds.
+- `pub fun Context.GetPerformanceCounter(self) -> U64` — Returns the current value of the high-resolution performance counter.
+- `pub fun Context.GetPerformanceFrequency(self) -> U64` — Returns the frequency (ticks per second) of the high-resolution performance counter.
+- `pub const ERR_SDL_CALL_FAILED: I32`
+- `pub const ERR_INVALID_HANDLE: I32`
+- `pub const ERR_INVALID_ARGUMENT: I32`
+- `pub const ERR_NOT_INITIALIZED: I32`
+- `pub fun ErrorCodeName(code: I32) -> String` — Returns a human-readable symbolic name for an SDL3 binding error code.
+- `pub struct SdlError { pub code: I32 pub message: String }` — Structured error returned by SDL3 wrapper operations.
+- `pub fun SdlError.New(code: I32, message: String) -> SdlError` — Constructs an error with code and message.
+- `pub fun SdlError.FromLoadError(err: LoadError) -> SdlError` — Converts a dynamic loader `LoadError` into an `SdlError`.
+- `pub fun SdlError.FromApi(api: ^Api, fallback: String) -> SdlError` — Reads the latest SDL3 error string via `SDL_GetError`, falling back to `fallback`.
+- `pub fun SdlError.IsLibraryMissing(self) -> Bool` — Returns `true` if the SDL3 shared library could not be loaded.
+- `pub fun SdlError.IsSymbolMissing(self) -> Bool` — Returns `true` if a required SDL3 symbol could not be resolved.
+- `pub fun SdlError.IsInvalidHandle(self) -> Bool` — Returns `true` if the error was caused by a destroyed or invalid handle.
+- `pub fun SdlError.ToString(self) -> String` — Formats the error as a diagnostic string.
+- `pub fun ReadLastErrorMessage(api: ^Api, fallback: String) -> String` — Reads the current `SDL_GetError()` string from `api`, or returns `fallback` if empty/null.
+- `pub struct Event { pub raw: SDL_Event }` — High-level wrapper around an `SDL_Event` union value.
+- `pub fun ZeroEvent() -> SDL_Event` — Returns a zero-initialized `SDL_Event` union without heap allocation.
+- `pub fun EventTypeName(eventType: U32) -> String` — Returns a human-readable symbolic name for an SDL3 event type code.
+- `pub fun Event.FromRaw(raw: SDL_Event) -> Event` — Wraps a raw `SDL_Event` value.
+- `pub fun Event.Empty() -> Event` — Returns an empty zero-initialized `Event`.
+- `pub fun Event.Type(self) -> U32` — Returns the `SDL_EventType` discriminant (`type` field).
+- `pub fun Event.Timestamp(self) -> U64` — Returns the event timestamp in nanoseconds.
+- `pub fun Event.IsQuit(self) -> Bool` — Returns `true` if this is `SDL_EVENT_QUIT`.
+- `pub fun Event.IsKeyDown(self) -> Bool` — Returns `true` if this is `SDL_EVENT_KEY_DOWN`.
+- `pub fun Event.IsKeyUp(self) -> Bool` — Returns `true` if this is `SDL_EVENT_KEY_UP`.
+- `pub fun Event.IsTextInput(self) -> Bool` — Returns `true` if this is `SDL_EVENT_TEXT_INPUT`.
+- `pub fun Event.IsTextEditing(self) -> Bool` — Returns `true` if this is `SDL_EVENT_TEXT_EDITING`.
+- `pub fun Event.IsMouseMotion(self) -> Bool` — Returns `true` if this is `SDL_EVENT_MOUSE_MOTION`.
+- `pub fun Event.IsMouseButtonDown(self) -> Bool` — Returns `true` if this is `SDL_EVENT_MOUSE_BUTTON_DOWN`.
+- `pub fun Event.IsMouseButtonUp(self) -> Bool` — Returns `true` if this is `SDL_EVENT_MOUSE_BUTTON_UP`.
+- `pub fun Event.IsMouseWheel(self) -> Bool` — Returns `true` if this is `SDL_EVENT_MOUSE_WHEEL`.
+- `pub fun Event.IsGamepadAxisMotion(self) -> Bool` — Returns `true` if this is `SDL_EVENT_GAMEPAD_AXIS_MOTION`.
+- `pub fun Event.IsGamepadButtonDown(self) -> Bool` — Returns `true` if this is `SDL_EVENT_GAMEPAD_BUTTON_DOWN`.
+- `pub fun Event.IsGamepadButtonUp(self) -> Bool` — Returns `true` if this is `SDL_EVENT_GAMEPAD_BUTTON_UP`.
+- `pub fun Event.IsDropFile(self) -> Bool` — Returns `true` if this is `SDL_EVENT_DROP_FILE`.
+- `pub fun Event.IsDropText(self) -> Bool` — Returns `true` if this is `SDL_EVENT_DROP_TEXT`.
+- `pub fun Event.IsDropComplete(self) -> Bool` — Returns `true` if this is `SDL_EVENT_DROP_COMPLETE`.
+- `pub fun Event.IsWindowEvent(self) -> Bool` — Returns `true` if this is any window event (`0x200..=0x2FF`).
+- `pub fun Event.AsCommon(self) -> SDL_CommonEvent` — Interprets the union payload as `SDL_CommonEvent`.
+- `pub fun Event.AsWindow(self) -> SDL_WindowEvent` — Interprets the union payload as `SDL_WindowEvent`.
+- `pub fun Event.AsKey(self) -> SDL_KeyboardEvent` — Interprets the union payload as `SDL_KeyboardEvent`.
+- `pub fun Event.AsTextEditing(self) -> SDL_TextEditingEvent` — Interprets the union payload as `SDL_TextEditingEvent`.
+- `pub fun Event.AsTextInput(self) -> SDL_TextInputEvent` — Interprets the union payload as `SDL_TextInputEvent`.
+- `pub fun Event.TextInputValue(self) -> String` — Reads the UTF-8 text pointer from a `SDL_EVENT_TEXT_INPUT` event, or `""` if null.
+- `pub fun Event.AsMouseMotion(self) -> SDL_MouseMotionEvent` — Interprets the union payload as `SDL_MouseMotionEvent`.
+- `pub fun Event.AsMouseButton(self) -> SDL_MouseButtonEvent` — Interprets the union payload as `SDL_MouseButtonEvent`.
+- `pub fun Event.AsMouseWheel(self) -> SDL_MouseWheelEvent` — Interprets the union payload as `SDL_MouseWheelEvent`.
+- `pub fun Event.AsGamepadAxis(self) -> SDL_GamepadAxisEvent` — Interprets the union payload as `SDL_GamepadAxisEvent`.
+- `pub fun Event.AsGamepadButton(self) -> SDL_GamepadButtonEvent` — Interprets the union payload as `SDL_GamepadButtonEvent`.
+- `pub fun Event.AsDrop(self) -> SDL_DropEvent` — Interprets the union payload as `SDL_DropEvent`.
+- `pub fun Event.DropData(self) -> String` — Reads the `data` path/text pointer from a drop event, or `""` if null.
+- `pub fun Event.DropSource(self) -> String` — Reads the `source` pointer from a drop event, or `""` if null.
+- `pub fun Event.AsQuit(self) -> SDL_QuitEvent` — Interprets the union payload as `SDL_QuitEvent`.
+- `pub struct Gamepad { /* private fields */ }` — Managed SDL3 gamepad handle.
+- `pub fun Gamepad.Close(self)` — Closes the underlying `SDL_Gamepad` (idempotent; safe from `defer`).
+- `pub fun Gamepad.Destroy(self)` — Alias for `Close()`.
+- `pub fun Gamepad.IsValid(self) -> Bool` — Returns `true` if the gamepad handle has not been closed.
+- `pub fun Gamepad.RawPtr(self) -> Option[*SDL_Gamepad]` — Returns the raw `SDL_Gamepad` pointer, or `.None` if closed.
+- `pub fun Gamepad.Name(self) -> Result[String,SdlError]` — Returns the implementation-dependent name of the gamepad, or `""`.
+- `pub fun Gamepad.Button(self, button: SDL_GamepadButton) -> Result[Bool,SdlError]` — Returns whether `button` is currently pressed.
+- `pub fun Gamepad.Axis(self, axis: SDL_GamepadAxis) -> Result[I16,SdlError]` — Returns the current axis value in `[-32768, 32767]`.
+- `pub fun Gamepad.IsConnected(self) -> Bool` — Returns `true` if the gamepad is still connected.
+- `pub struct Properties { /* private fields */ }` — Managed SDL3 property group handle (`SDL_PropertiesID`).
+- `pub fun GetRevision() -> Result[String,SdlError]` — Returns the SDL3 revision string.
+- `pub fun GetPlatform() -> Result[String,SdlError]` — Returns the name of the runtime platform (e.g. `"macOS"`, `"Linux"`, `"Windows"`).
+- `pub fun SetError(message: String) -> Result[Bool,SdlError]` — Sets the SDL3 thread-local error message safely (escaping `%` for printf safety).
+- `pub fun SetHint(name: String, value: String) -> Result[Bool,SdlError]` — Sets an SDL3 configuration hint with normal priority.
+- `pub fun SetHintWithPriority(name: String, value: String, priority: SDL_HintPriority) -> Result[Bool,SdlError]` — Sets an SDL3 configuration hint with explicit priority (`SDL_HINT_*`).
+- `pub fun GetHint(name: String) -> Result[String,SdlError]` — Reads an SDL3 configuration hint value, or `""` if unset.
+- `pub fun GetHintBoolean(name: String, defaultValue: Bool) -> Result[Bool,SdlError]` — Reads an SDL3 configuration hint as a boolean with a fallback default.
+- `pub fun ResetHints() -> Result[Unit,SdlError]` — Resets all SDL3 configuration hints to their default values.
+- `pub fun ShowSimpleMessageBox(flags: SDL_MessageBoxFlags, title: String, message: String, window: Option[Window]) -> Result[Unit,SdlError]` — Displays a simple modal message box with optional parent window.
+- `pub fun Properties.Create() -> Result[Properties,SdlError]` — Creates a new property group using the default loaded SDL3 library.
+- `pub fun Properties.Destroy(self)` — Destroys the property group (idempotent; safe from `defer`).
+- `pub fun Properties.Close(self)` — Alias for `Destroy()`.
+- `pub fun Properties.IsValid(self) -> Bool` — Returns `true` if the property group has not been destroyed.
+- `pub fun Properties.Id(self) -> SDL_PropertiesID` — Returns the underlying `SDL_PropertiesID`.
+- `pub fun Properties.SetString(self, name: String, value: String) -> Result[Unit,SdlError]` — Sets a string property value.
+- `pub fun Properties.GetString(self, name: String, defaultValue: String) -> Result[String,SdlError]` — Reads a string property value, returning `defaultValue` when absent.
+- `pub fun Properties.SetNumber(self, name: String, value: I64) -> Result[Unit,SdlError]` — Sets a signed 64-bit integer property value.
+- `pub fun Properties.GetNumber(self, name: String, defaultValue: I64) -> Result[I64,SdlError]` — Reads a signed 64-bit integer property value, returning `defaultValue` when absent.
+- `pub fun Properties.SetBoolean(self, name: String, value: Bool) -> Result[Unit,SdlError]` — Sets a boolean property value.
+- `pub fun Properties.GetBoolean(self, name: String, defaultValue: Bool) -> Result[Bool,SdlError]` — Reads a boolean property value, returning `defaultValue` when absent.
+- `pub fun Properties.Has(self, name: String) -> Result[Bool,SdlError]` — Returns `true` if a property with `name` exists in this group.
+- `pub fun Properties.Clear(self, name: String) -> Result[Unit,SdlError]` — Deletes a property from this group.
+- `pub const ERR_LIBRARY_NOT_FOUND: I32`
+- `pub const ERR_SYMBOL_NOT_FOUND: I32`
+- `pub struct LoadError { pub code: I32 pub message: String }` — Error returned when loading the shared library or resolving a C symbol fails.
+- `pub fun LoadError.New(code: I32, message: String) -> LoadError`
+- `pub fun LoadError.ToString(self) -> String`
+- `pub fun ResolveLibraryCandidates(overridePath: String, envPath: String, osName: String) -> List[String]` — Returns ordered candidate shared library names/paths for `osName`.
+- `pub fun CandidateLibraryPaths(overridePath: String) -> List[String]` — Returns candidate shared library paths for the current host, honoring `LIN_SDL3_LIB`.
+- `pub const SDL_INIT_AUDIO: I32`
+- `pub const SDL_INIT_VIDEO: I32`
+- `pub const SDL_INIT_JOYSTICK: I32`
+- `pub const SDL_INIT_HAPTIC: I32`
+- `pub const SDL_INIT_GAMEPAD: I32`
+- `pub const SDL_INIT_EVENTS: I32`
+- `pub const SDL_INIT_SENSOR: I32`
+- `pub const SDL_INIT_CAMERA: I32`
+- `pub const SDL_HINT_DEFAULT: SDL_HintPriority`
+- `pub const SDL_HINT_NORMAL: SDL_HintPriority`
+- `pub const SDL_HINT_OVERRIDE: SDL_HintPriority`
+- `pub const SDL_WINDOW_FULLSCREEN: U64`
+- `pub const SDL_WINDOW_OPENGL: U64`
+- `pub const SDL_WINDOW_OCCLUDED: U64`
+- `pub const SDL_WINDOW_HIDDEN: U64`
+- `pub const SDL_WINDOW_BORDERLESS: U64`
+- `pub const SDL_WINDOW_RESIZABLE: U64`
+- `pub const SDL_WINDOW_MINIMIZED: U64`
+- `pub const SDL_WINDOW_MAXIMIZED: U64`
+- `pub const SDL_WINDOW_MOUSE_GRABBED: U64`
+- `pub const SDL_WINDOW_INPUT_FOCUS: U64`
+- `pub const SDL_WINDOW_MOUSE_FOCUS: U64`
+- `pub const SDL_WINDOW_EXTERNAL: U64`
+- `pub const SDL_WINDOW_MODAL: U64`
+- `pub const SDL_WINDOW_HIGH_PIXEL_DENSITY: U64`
+- `pub const SDL_WINDOW_ALWAYS_ON_TOP: U64`
+- `pub const SDL_WINDOW_VULKAN: U64`
+- `pub const SDL_WINDOW_METAL: U64`
+- `pub const SDL_WINDOW_TRANSPARENT: U64`
+- `pub const SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK: I64`
+- `pub const SDL_AUDIO_DEVICE_DEFAULT_RECORDING: I64`
+- `pub alias SDL_EventType = I32`
+- `pub const SDL_EVENT_FIRST: I32`
+- `pub const SDL_EVENT_QUIT: I32`
+- `pub const SDL_EVENT_TERMINATING: I32`
+- `pub const SDL_EVENT_LOW_MEMORY: I32`
+- `pub const SDL_EVENT_WINDOW_SHOWN: I32`
+- `pub const SDL_EVENT_WINDOW_HIDDEN: I32`
+- `pub const SDL_EVENT_WINDOW_EXPOSED: I32`
+- `pub const SDL_EVENT_WINDOW_MOVED: I32`
+- `pub const SDL_EVENT_WINDOW_RESIZED: I32`
+- `pub const SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: I32`
+- `pub const SDL_EVENT_WINDOW_MINIMIZED: I32`
+- `pub const SDL_EVENT_WINDOW_MAXIMIZED: I32`
+- `pub const SDL_EVENT_WINDOW_RESTORED: I32`
+- `pub const SDL_EVENT_WINDOW_MOUSE_ENTER: I32`
+- `pub const SDL_EVENT_WINDOW_MOUSE_LEAVE: I32`
+- `pub const SDL_EVENT_WINDOW_FOCUS_GAINED: I32`
+- `pub const SDL_EVENT_WINDOW_FOCUS_LOST: I32`
+- `pub const SDL_EVENT_WINDOW_CLOSE_REQUESTED: I32`
+- `pub const SDL_EVENT_KEY_DOWN: I32`
+- `pub const SDL_EVENT_KEY_UP: I32`
+- `pub const SDL_EVENT_TEXT_EDITING: I32`
+- `pub const SDL_EVENT_TEXT_INPUT: I32`
+- `pub const SDL_EVENT_MOUSE_MOTION: I32`
+- `pub const SDL_EVENT_MOUSE_BUTTON_DOWN: I32`
+- `pub const SDL_EVENT_MOUSE_BUTTON_UP: I32`
+- `pub const SDL_EVENT_MOUSE_WHEEL: I32`
+- `pub const SDL_EVENT_JOYSTICK_AXIS_MOTION: I32`
+- `pub const SDL_EVENT_GAMEPAD_AXIS_MOTION: I32`
+- `pub const SDL_EVENT_GAMEPAD_BUTTON_DOWN: I32`
+- `pub const SDL_EVENT_GAMEPAD_BUTTON_UP: I32`
+- `pub const SDL_EVENT_GAMEPAD_ADDED: I32`
+- `pub const SDL_EVENT_GAMEPAD_REMOVED: I32`
+- `pub const SDL_EVENT_CLIPBOARD_UPDATE: I32`
+- `pub const SDL_EVENT_DROP_FILE: I32`
+- `pub const SDL_EVENT_DROP_TEXT: I32`
+- `pub const SDL_EVENT_DROP_BEGIN: I32`
+- `pub const SDL_EVENT_DROP_COMPLETE: I32`
+- `pub const SDL_EVENT_DROP_POSITION: I32`
+- `pub const SDL_EVENT_USER: I32`
+- `pub const SDL_EVENT_LAST: I32`
+- `pub alias SDL_AudioFormat = I32`
+- `pub const SDL_AUDIO_UNKNOWN: I32`
+- `pub const SDL_AUDIO_U8: I32`
+- `pub const SDL_AUDIO_S8: I32`
+- `pub const SDL_AUDIO_S16LE: I32`
+- `pub const SDL_AUDIO_S16BE: I32`
+- `pub const SDL_AUDIO_S32LE: I32`
+- `pub const SDL_AUDIO_S32BE: I32`
+- `pub const SDL_AUDIO_F32LE: I32`
+- `pub const SDL_AUDIO_F32BE: I32`
+- `pub alias SDL_BlendMode = U32`
+- `pub const SDL_BLENDMODE_NONE: SDL_BlendMode`
+- `pub const SDL_BLENDMODE_BLEND: SDL_BlendMode`
+- `pub const SDL_BLENDMODE_ADD: SDL_BlendMode`
+- `pub const SDL_BLENDMODE_MOD: SDL_BlendMode`
+- `pub const SDL_BLENDMODE_MUL: SDL_BlendMode`
+- `pub const SDL_BLENDMODE_BLEND_PREMULTIPLIED: SDL_BlendMode`
+- `pub const SDL_BLENDMODE_ADD_PREMULTIPLIED: SDL_BlendMode`
+- `pub const SDL_BLENDMODE_INVALID: SDL_BlendMode`
+- `pub alias SDL_PixelFormat = U32`
+- `pub const SDL_PIXELFORMAT_UNKNOWN: SDL_PixelFormat`
+- `pub const SDL_PIXELFORMAT_ARGB8888: SDL_PixelFormat`
+- `pub const SDL_PIXELFORMAT_RGBA8888: SDL_PixelFormat`
+- `pub const SDL_PIXELFORMAT_ABGR8888: SDL_PixelFormat`
+- `pub const SDL_PIXELFORMAT_BGRA8888: SDL_PixelFormat`
+- `pub alias SDL_TextureAccess = I32`
+- `pub const SDL_TEXTUREACCESS_STATIC: SDL_TextureAccess`
+- `pub const SDL_TEXTUREACCESS_STREAMING: SDL_TextureAccess`
+- `pub const SDL_TEXTUREACCESS_TARGET: SDL_TextureAccess`
+- `pub alias SDL_FlipMode = I32`
+- `pub const SDL_FLIP_NONE: SDL_FlipMode`
+- `pub const SDL_FLIP_HORIZONTAL: SDL_FlipMode`
+- `pub const SDL_FLIP_VERTICAL: SDL_FlipMode`
+- `pub alias SDL_RendererLogicalPresentation = I32`
+- `pub const SDL_LOGICAL_PRESENTATION_DISABLED: SDL_RendererLogicalPresentation`
+- `pub const SDL_LOGICAL_PRESENTATION_STRETCH: SDL_RendererLogicalPresentation`
+- `pub const SDL_LOGICAL_PRESENTATION_LETTERBOX: SDL_RendererLogicalPresentation`
+- `pub const SDL_LOGICAL_PRESENTATION_OVERSCAN: SDL_RendererLogicalPresentation`
+- `pub const SDL_LOGICAL_PRESENTATION_INTEGER_SCALE: SDL_RendererLogicalPresentation`
+- `pub alias SDL_MessageBoxFlags = U32`
+- `pub const SDL_MESSAGEBOX_ERROR: SDL_MessageBoxFlags`
+- `pub const SDL_MESSAGEBOX_WARNING: SDL_MessageBoxFlags`
+- `pub const SDL_MESSAGEBOX_INFORMATION: SDL_MessageBoxFlags`
+- `pub alias SDL_Window = ffi.CVoid`
+- `pub alias SDL_Renderer = ffi.CVoid`
+- `pub alias SDL_Texture = ffi.CVoid`
+- `pub alias SDL_Surface = ffi.CVoid`
+- `pub alias SDL_AudioStream = ffi.CVoid`
+- `pub alias SDL_Gamepad = ffi.CVoid`
+- `pub alias Sint8 = I8`
+- `pub alias Uint8 = U8`
+- `pub alias Sint16 = I16`
+- `pub alias Uint16 = U16`
+- `pub alias Sint32 = I32`
+- `pub alias Uint32 = U32`
+- `pub alias Sint64 = I64`
+- `pub alias Uint64 = U64`
+- `pub alias SDL_InitFlags = U32`
+- `pub alias SDL_PropertiesID = U32`
+- `pub alias SDL_HintPriority = I32`
+- `pub alias SDL_DisplayID = U32`
+- `pub alias SDL_WindowID = U32`
+- `pub alias SDL_WindowFlags = U64`
+- `pub alias SDL_KeyboardID = U32`
+- `pub alias SDL_MouseID = U32`
+- `pub alias SDL_JoystickID = U32`
+- `pub alias SDL_MouseButtonFlags = U32`
+- `pub alias SDL_Keycode = U32`
+- `pub alias SDL_Keymod = U16`
+- `pub alias SDL_Scancode = I32`
+- `pub alias SDL_MouseWheelDirection = I32`
+- `pub alias SDL_AudioDeviceID = U32`
+- `pub alias SDL_GamepadButton = I32`
+- `pub alias SDL_GamepadAxis = I32`
+- `pub alias SDL_MetalView = Option[*ffi.CVoid]`
+- `pub alias VkInstance = Option[*ffi.CVoid]`
+- `pub alias VkSurfaceKHR = U64`
+- `pub struct SDL_CommonEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 }`
+- `pub struct SDL_WindowEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub windowID: SDL_WindowID pub data1: I32 pub data2: I32 }`
+- `pub struct SDL_KeyboardEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub windowID: SDL_WindowID pub which: SDL_KeyboardID pub scancode: SDL_Scancode pub key: SDL_Keycode pub mod: SDL_Keymod pub raw: U16 pub down: Bool pub repeat: Bool }`
+- `pub struct SDL_TextEditingEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub windowID: SDL_WindowID pub text: Option[*U8] pub start: I32 pub length: I32 }`
+- `pub struct SDL_TextInputEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub windowID: SDL_WindowID pub text: Option[*U8] }`
+- `pub struct SDL_MouseMotionEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub windowID: SDL_WindowID pub which: SDL_MouseID pub state: SDL_MouseButtonFlags pub x: F32 pub y: F32 pub xrel: F32 pub yrel: F32 }`
+- `pub struct SDL_MouseButtonEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub windowID: SDL_WindowID pub which: SDL_MouseID pub button: U8 pub down: Bool pub clicks: U8 pub padding: U8 pub x: F32 pub y: F32 }`
+- `pub struct SDL_MouseWheelEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub windowID: SDL_WindowID pub which: SDL_MouseID pub x: F32 pub y: F32 pub direction: SDL_MouseWheelDirection pub mouse_x: F32 pub mouse_y: F32 pub integer_x: I32 pub integer_y: I32 }`
+- `pub struct SDL_GamepadAxisEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub which: SDL_JoystickID pub axis: U8 pub padding1: U8 pub padding2: U8 pub padding3: U8 pub value: I16 pub padding4: U16 }`
+- `pub struct SDL_GamepadButtonEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub which: SDL_JoystickID pub button: U8 pub down: Bool pub padding1: U8 pub padding2: U8 }`
+- `pub struct SDL_DropEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 pub windowID: SDL_WindowID pub x: F32 pub y: F32 pub source: Option[*U8] pub data: Option[*U8] }`
+- `pub struct SDL_QuitEvent { pub type_: U32 pub reserved: U32 pub timestamp: U64 }`
+- `pub struct SDL_Event { pub type_: U32 pub common: SDL_CommonEvent pub window: SDL_WindowEvent pub key: SDL_KeyboardEvent pub edit: SDL_TextEditingEvent pub text: SDL_TextInputEvent pub motion: SDL_MouseMotionEvent pub button: SDL_MouseButtonEvent pub wheel: SDL_MouseWheelEvent pub gaxis: SDL_GamepadAxisEvent pub gbutton: SDL_GamepadButtonEvent pub drop: SDL_DropEvent pub quit: SDL_QuitEvent pub padding: Array[U8,128] }`
+- `pub struct SDL_Rect { pub x: I32 pub y: I32 pub w: I32 pub h: I32 }`
+- `pub struct SDL_FRect { pub x: F32 pub y: F32 pub w: F32 pub h: F32 }`
+- `pub struct SDL_FPoint { pub x: F32 pub y: F32 }`
+- `pub struct SDL_Color { pub r: U8 pub g: U8 pub b: U8 pub a: U8 }`
+- `pub struct SDL_AudioSpec { pub format: SDL_AudioFormat pub channels: I32 pub freq: I32 }`
+- `pub struct Api { /* private fields */ }` — Dynamically loaded C API function pointer table composed from modular subsystem tables.
+- `pub fun RequireSym(handle: *ffi.CVoid, name: String) -> Result[*ffi.CVoid,LoadError]`
+- `pub fun LoadApi(overridePath: String) -> Result[^Api,LoadError]` — Loads the shared library (using cached default when `overridePath` is empty).
+- `pub fun LoadLibraryFrom(path: String) -> Result[Unit,LoadError]` — Explicitly loads the shared library from `path` and sets it as the default backend.
+- `pub fun IsAvailable() -> Bool` — Returns `true` if a usable shared library can be loaded on this machine.
+- `pub fun LoadedLibraryPath() -> String` — Returns the loaded library path, or `""` if not loaded yet.
+- `pub struct AudioApi { /* private fields */ }` — Function pointer table for SDL3 audio device and stream APIs.
+- `pub struct CoreApi { /* private fields */ }` — Function pointer table for SDL3 init, error, version, hints, and properties APIs.
+- `pub struct InputApi { /* private fields */ }` — Function pointer table for SDL3 events, input devices, IME, gamepads, and clipboard APIs.
+- `pub fun Api.Handle(self) -> *ffi.CVoid`
+- `pub fun Api.LibraryPath(self) -> String`
+- `pub fun Api.SDL_Init(self, flags: SDL_InitFlags) -> Bool`
+- `pub fun Api.SDL_InitSubSystem(self, flags: SDL_InitFlags) -> Bool`
+- `pub fun Api.SDL_QuitSubSystem(self, flags: SDL_InitFlags)`
+- `pub fun Api.SDL_WasInit(self, flags: SDL_InitFlags) -> SDL_InitFlags`
+- `pub fun Api.SDL_Quit(self)`
+- `pub fun Api.SDL_GetError(self) -> Option[*U8]`
+- `pub fun Api.SDL_ClearError(self) -> Bool`
+- `pub fun Api.SDL_SetError(self, msg: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_GetVersion(self) -> I32`
+- `pub fun Api.SDL_GetRevision(self) -> Option[*U8]`
+- `pub fun Api.SDL_GetPlatform(self) -> Option[*U8]`
+- `pub fun Api.SDL_SetHint(self, name: Option[*U8], value: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_SetHintWithPriority(self, name: Option[*U8], value: Option[*U8], priority: SDL_HintPriority) -> Bool`
+- `pub fun Api.SDL_GetHint(self, name: Option[*U8]) -> Option[*U8]`
+- `pub fun Api.SDL_GetHintBoolean(self, name: Option[*U8], defaultValue: Bool) -> Bool`
+- `pub fun Api.SDL_ResetHints(self)`
+- `pub fun Api.SDL_CreateProperties(self) -> SDL_PropertiesID`
+- `pub fun Api.SDL_DestroyProperties(self, props: SDL_PropertiesID)`
+- `pub fun Api.SDL_SetStringProperty(self, props: SDL_PropertiesID, name: Option[*U8], value: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_GetStringProperty(self, props: SDL_PropertiesID, name: Option[*U8], defaultValue: Option[*U8]) -> Option[*U8]`
+- `pub fun Api.SDL_SetNumberProperty(self, props: SDL_PropertiesID, name: Option[*U8], value: I64) -> Bool`
+- `pub fun Api.SDL_GetNumberProperty(self, props: SDL_PropertiesID, name: Option[*U8], defaultValue: I64) -> I64`
+- `pub fun Api.SDL_SetBooleanProperty(self, props: SDL_PropertiesID, name: Option[*U8], value: Bool) -> Bool`
+- `pub fun Api.SDL_GetBooleanProperty(self, props: SDL_PropertiesID, name: Option[*U8], defaultValue: Bool) -> Bool`
+- `pub fun Api.SDL_HasProperty(self, props: SDL_PropertiesID, name: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_ClearProperty(self, props: SDL_PropertiesID, name: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_CreateWindow(self, title: Option[*U8], w: I32, h: I32, flags: SDL_WindowFlags) -> Option[*SDL_Window]`
+- `pub fun Api.SDL_DestroyWindow(self, window: Option[*SDL_Window])`
+- `pub fun Api.SDL_GetWindowID(self, window: Option[*SDL_Window]) -> SDL_WindowID`
+- `pub fun Api.SDL_GetWindowTitle(self, window: Option[*SDL_Window]) -> Option[*U8]`
+- `pub fun Api.SDL_SetWindowTitle(self, window: Option[*SDL_Window], title: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_GetWindowSize(self, window: Option[*SDL_Window], w: Option[*I32], h: Option[*I32]) -> Bool`
+- `pub fun Api.SDL_GetWindowSizeInPixels(self, window: Option[*SDL_Window], w: Option[*I32], h: Option[*I32]) -> Bool`
+- `pub fun Api.SDL_SetWindowSize(self, window: Option[*SDL_Window], w: I32, h: I32) -> Bool`
+- `pub fun Api.SDL_GetWindowPosition(self, window: Option[*SDL_Window], x: Option[*I32], y: Option[*I32]) -> Bool`
+- `pub fun Api.SDL_SetWindowPosition(self, window: Option[*SDL_Window], x: I32, y: I32) -> Bool`
+- `pub fun Api.SDL_GetWindowDisplayScale(self, window: Option[*SDL_Window]) -> F32`
+- `pub fun Api.SDL_GetWindowPixelDensity(self, window: Option[*SDL_Window]) -> F32`
+- `pub fun Api.SDL_GetWindowFlags(self, window: Option[*SDL_Window]) -> SDL_WindowFlags`
+- `pub fun Api.SDL_SetWindowFullscreen(self, window: Option[*SDL_Window], fullscreen: Bool) -> Bool`
+- `pub fun Api.SDL_SetWindowBordered(self, window: Option[*SDL_Window], bordered: Bool) -> Bool`
+- `pub fun Api.SDL_SetWindowResizable(self, window: Option[*SDL_Window], resizable: Bool) -> Bool`
+- `pub fun Api.SDL_SetWindowAlwaysOnTop(self, window: Option[*SDL_Window], onTop: Bool) -> Bool`
+- `pub fun Api.SDL_SetWindowMinimumSize(self, window: Option[*SDL_Window], minW: I32, minH: I32) -> Bool`
+- `pub fun Api.SDL_SetWindowMaximumSize(self, window: Option[*SDL_Window], maxW: I32, maxH: I32) -> Bool`
+- `pub fun Api.SDL_SetWindowOpacity(self, window: Option[*SDL_Window], opacity: F32) -> Bool`
+- `pub fun Api.SDL_GetWindowOpacity(self, window: Option[*SDL_Window]) -> F32`
+- `pub fun Api.SDL_ShowWindow(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_HideWindow(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_RaiseWindow(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_MaximizeWindow(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_MinimizeWindow(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_RestoreWindow(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_SyncWindow(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_GetDisplays(self, count: Option[*I32]) -> Option[*SDL_DisplayID]`
+- `pub fun Api.SDL_GetPrimaryDisplay(self) -> SDL_DisplayID`
+- `pub fun Api.SDL_GetDisplayBounds(self, displayID: SDL_DisplayID, rect: Option[*SDL_Rect]) -> Bool`
+- `pub fun Api.SDL_GetDisplayUsableBounds(self, displayID: SDL_DisplayID, rect: Option[*SDL_Rect]) -> Bool`
+- `pub fun Api.SDL_GetDisplayContentScale(self, displayID: SDL_DisplayID) -> F32`
+- `pub fun Api.SDL_GetDisplayName(self, displayID: SDL_DisplayID) -> Option[*U8]`
+- `pub fun Api.SDL_free(self, mem: Option[*ffi.CVoid])`
+- `pub fun Api.SDL_PollEvent(self, event: Option[*SDL_Event]) -> Bool`
+- `pub fun Api.SDL_WaitEvent(self, event: Option[*SDL_Event]) -> Bool`
+- `pub fun Api.SDL_WaitEventTimeout(self, event: Option[*SDL_Event], timeoutMS: I32) -> Bool`
+- `pub fun Api.SDL_PushEvent(self, event: Option[*SDL_Event]) -> Bool`
+- `pub fun Api.SDL_PumpEvents(self)`
+- `pub fun Api.SDL_FlushEvent(self, eventType: U32)`
+- `pub fun Api.SDL_HasEvent(self, eventType: U32) -> Bool`
+- `pub fun Api.SDL_GetKeyboardState(self, numkeys: Option[*I32]) -> Option[*Bool]`
+- `pub fun Api.SDL_GetModState(self) -> SDL_Keymod`
+- `pub fun Api.SDL_GetKeyName(self, key: SDL_Keycode) -> Option[*U8]`
+- `pub fun Api.SDL_GetScancodeName(self, scancode: SDL_Scancode) -> Option[*U8]`
+- `pub fun Api.SDL_StartTextInput(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_StopTextInput(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_TextInputActive(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_SetTextInputArea(self, window: Option[*SDL_Window], rect: Option[*SDL_Rect], cursor: I32) -> Bool`
+- `pub fun Api.SDL_GetMouseState(self, x: Option[*F32], y: Option[*F32]) -> SDL_MouseButtonFlags`
+- `pub fun Api.SDL_GetRelativeMouseState(self, x: Option[*F32], y: Option[*F32]) -> SDL_MouseButtonFlags`
+- `pub fun Api.SDL_GetGlobalMouseState(self, x: Option[*F32], y: Option[*F32]) -> SDL_MouseButtonFlags`
+- `pub fun Api.SDL_WarpMouseInWindow(self, window: Option[*SDL_Window], x: F32, y: F32)`
+- `pub fun Api.SDL_ShowCursor(self) -> Bool`
+- `pub fun Api.SDL_HideCursor(self) -> Bool`
+- `pub fun Api.SDL_CursorVisible(self) -> Bool`
+- `pub fun Api.SDL_SetWindowRelativeMouseMode(self, window: Option[*SDL_Window], enabled: Bool) -> Bool`
+- `pub fun Api.SDL_GetWindowRelativeMouseMode(self, window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_OpenGamepad(self, instanceID: SDL_JoystickID) -> Option[*SDL_Gamepad]`
+- `pub fun Api.SDL_CloseGamepad(self, gamepad: Option[*SDL_Gamepad])`
+- `pub fun Api.SDL_GetGamepadName(self, gamepad: Option[*SDL_Gamepad]) -> Option[*U8]`
+- `pub fun Api.SDL_GetGamepadButton(self, gamepad: Option[*SDL_Gamepad], button: SDL_GamepadButton) -> Bool`
+- `pub fun Api.SDL_GetGamepadAxis(self, gamepad: Option[*SDL_Gamepad], axis: SDL_GamepadAxis) -> I16`
+- `pub fun Api.SDL_GamepadConnected(self, gamepad: Option[*SDL_Gamepad]) -> Bool`
+- `pub fun Api.SDL_GetGamepads(self, count: Option[*I32]) -> Option[*SDL_JoystickID]`
+- `pub fun Api.SDL_HasClipboardText(self) -> Bool`
+- `pub fun Api.SDL_GetClipboardText(self) -> Option[*U8]`
+- `pub fun Api.SDL_SetClipboardText(self, text: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_CreateRenderer(self, window: Option[*SDL_Window], name: Option[*U8]) -> Option[*SDL_Renderer]`
+- `pub fun Api.SDL_DestroyRenderer(self, renderer: Option[*SDL_Renderer])`
+- `pub fun Api.SDL_GetRendererName(self, renderer: Option[*SDL_Renderer]) -> Option[*U8]`
+- `pub fun Api.SDL_SetRenderDrawColor(self, renderer: Option[*SDL_Renderer], r: U8, g: U8, b: U8, a: U8) -> Bool`
+- `pub fun Api.SDL_GetRenderDrawColor(self, renderer: Option[*SDL_Renderer], r: Option[*U8], g: Option[*U8], b: Option[*U8], a: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_SetRenderDrawBlendMode(self, renderer: Option[*SDL_Renderer], blendMode: SDL_BlendMode) -> Bool`
+- `pub fun Api.SDL_GetRenderDrawBlendMode(self, renderer: Option[*SDL_Renderer], blendMode: Option[*SDL_BlendMode]) -> Bool`
+- `pub fun Api.SDL_RenderClear(self, renderer: Option[*SDL_Renderer]) -> Bool`
+- `pub fun Api.SDL_RenderPresent(self, renderer: Option[*SDL_Renderer]) -> Bool`
+- `pub fun Api.SDL_RenderPoint(self, renderer: Option[*SDL_Renderer], x: F32, y: F32) -> Bool`
+- `pub fun Api.SDL_RenderLine(self, renderer: Option[*SDL_Renderer], x1: F32, y1: F32, x2: F32, y2: F32) -> Bool`
+- `pub fun Api.SDL_RenderRect(self, renderer: Option[*SDL_Renderer], rect: Option[*SDL_FRect]) -> Bool`
+- `pub fun Api.SDL_RenderFillRect(self, renderer: Option[*SDL_Renderer], rect: Option[*SDL_FRect]) -> Bool`
+- `pub fun Api.SDL_RenderTexture(self, renderer: Option[*SDL_Renderer], texture: Option[*SDL_Texture], srcrect: Option[*SDL_FRect], dstrect: Option[*SDL_FRect]) -> Bool`
+- `pub fun Api.SDL_RenderTextureRotated(self, renderer: Option[*SDL_Renderer], texture: Option[*SDL_Texture], srcrect: Option[*SDL_FRect], dstrect: Option[*SDL_FRect], angle: F64, center: Option[*SDL_FPoint], flip: SDL_FlipMode) -> Bool`
+- `pub fun Api.SDL_SetRenderClipRect(self, renderer: Option[*SDL_Renderer], rect: Option[*SDL_Rect]) -> Bool`
+- `pub fun Api.SDL_GetRenderClipRect(self, renderer: Option[*SDL_Renderer], rect: Option[*SDL_Rect]) -> Bool`
+- `pub fun Api.SDL_RenderClipEnabled(self, renderer: Option[*SDL_Renderer]) -> Bool`
+- `pub fun Api.SDL_SetRenderViewport(self, renderer: Option[*SDL_Renderer], rect: Option[*SDL_Rect]) -> Bool`
+- `pub fun Api.SDL_GetRenderViewport(self, renderer: Option[*SDL_Renderer], rect: Option[*SDL_Rect]) -> Bool`
+- `pub fun Api.SDL_SetRenderScale(self, renderer: Option[*SDL_Renderer], scaleX: F32, scaleY: F32) -> Bool`
+- `pub fun Api.SDL_SetRenderLogicalPresentation(self, renderer: Option[*SDL_Renderer], w: I32, h: I32, mode: SDL_RendererLogicalPresentation) -> Bool`
+- `pub fun Api.SDL_SetRenderVSync(self, renderer: Option[*SDL_Renderer], vsync: I32) -> Bool`
+- `pub fun Api.SDL_SetRenderTarget(self, renderer: Option[*SDL_Renderer], texture: Option[*SDL_Texture]) -> Bool`
+- `pub fun Api.SDL_CreateTexture(self, renderer: Option[*SDL_Renderer], format: SDL_PixelFormat, access: SDL_TextureAccess, w: I32, h: I32) -> Option[*SDL_Texture]`
+- `pub fun Api.SDL_CreateTextureFromSurface(self, renderer: Option[*SDL_Renderer], surface: Option[*SDL_Surface]) -> Option[*SDL_Texture]`
+- `pub fun Api.SDL_DestroyTexture(self, texture: Option[*SDL_Texture])`
+- `pub fun Api.SDL_GetTextureSize(self, texture: Option[*SDL_Texture], w: Option[*F32], h: Option[*F32]) -> Bool`
+- `pub fun Api.SDL_SetTextureBlendMode(self, texture: Option[*SDL_Texture], blendMode: SDL_BlendMode) -> Bool`
+- `pub fun Api.SDL_SetTextureAlphaMod(self, texture: Option[*SDL_Texture], alpha: U8) -> Bool`
+- `pub fun Api.SDL_SetTextureColorMod(self, texture: Option[*SDL_Texture], r: U8, g: U8, b: U8) -> Bool`
+- `pub fun Api.SDL_UpdateTexture(self, texture: Option[*SDL_Texture], rect: Option[*SDL_Rect], pixels: Option[*ffi.CVoid], pitch: I32) -> Bool`
+- `pub fun Api.SDL_LockTexture(self, texture: Option[*SDL_Texture], rect: Option[*SDL_Rect], pixels: Option[*Option[*ffi.CVoid]], pitch: Option[*I32]) -> Bool`
+- `pub fun Api.SDL_UnlockTexture(self, texture: Option[*SDL_Texture])`
+- `pub fun Api.SDL_CreateSurface(self, width: I32, height: I32, format: SDL_PixelFormat) -> Option[*SDL_Surface]`
+- `pub fun Api.SDL_DestroySurface(self, surface: Option[*SDL_Surface])`
+- `pub fun Api.SDL_FillSurfaceRect(self, dst: Option[*SDL_Surface], rect: Option[*SDL_Rect], color: U32) -> Bool`
+- `pub fun Api.SDL_BlitSurface(self, src: Option[*SDL_Surface], srcrect: Option[*SDL_Rect], dst: Option[*SDL_Surface], dstrect: Option[*SDL_Rect]) -> Bool`
+- `pub fun Api.SDL_OpenAudioDeviceStream(self, devid: SDL_AudioDeviceID, spec: Option[*SDL_AudioSpec], callback: Option[*ffi.CVoid], userdata: Option[*ffi.CVoid]) -> Option[*SDL_AudioStream]`
+- `pub fun Api.SDL_OpenAudioDevice(self, devid: SDL_AudioDeviceID, spec: Option[*SDL_AudioSpec]) -> SDL_AudioDeviceID`
+- `pub fun Api.SDL_CloseAudioDevice(self, devid: SDL_AudioDeviceID)`
+- `pub fun Api.SDL_CreateAudioStream(self, srcSpec: Option[*SDL_AudioSpec], dstSpec: Option[*SDL_AudioSpec]) -> Option[*SDL_AudioStream]`
+- `pub fun Api.SDL_DestroyAudioStream(self, stream: Option[*SDL_AudioStream])`
+- `pub fun Api.SDL_PutAudioStreamData(self, stream: Option[*SDL_AudioStream], buf: Option[*ffi.CVoid], len: I32) -> Bool`
+- `pub fun Api.SDL_GetAudioStreamData(self, stream: Option[*SDL_AudioStream], buf: Option[*ffi.CVoid], len: I32) -> I32`
+- `pub fun Api.SDL_GetAudioStreamQueued(self, stream: Option[*SDL_AudioStream]) -> I32`
+- `pub fun Api.SDL_GetAudioStreamAvailable(self, stream: Option[*SDL_AudioStream]) -> I32`
+- `pub fun Api.SDL_ClearAudioStream(self, stream: Option[*SDL_AudioStream]) -> Bool`
+- `pub fun Api.SDL_FlushAudioStream(self, stream: Option[*SDL_AudioStream]) -> Bool`
+- `pub fun Api.SDL_BindAudioStream(self, devid: SDL_AudioDeviceID, stream: Option[*SDL_AudioStream]) -> Bool`
+- `pub fun Api.SDL_UnbindAudioStream(self, stream: Option[*SDL_AudioStream])`
+- `pub fun Api.SDL_ResumeAudioStreamDevice(self, stream: Option[*SDL_AudioStream]) -> Bool`
+- `pub fun Api.SDL_PauseAudioStreamDevice(self, stream: Option[*SDL_AudioStream]) -> Bool`
+- `pub fun Api.SDL_AudioStreamDevicePaused(self, stream: Option[*SDL_AudioStream]) -> Bool`
+- `pub fun Api.SDL_SetAudioStreamGain(self, stream: Option[*SDL_AudioStream], gain: F32) -> Bool`
+- `pub fun Api.SDL_GetAudioStreamGain(self, stream: Option[*SDL_AudioStream]) -> F32`
+- `pub fun Api.SDL_ResumeAudioDevice(self, devid: SDL_AudioDeviceID) -> Bool`
+- `pub fun Api.SDL_PauseAudioDevice(self, devid: SDL_AudioDeviceID) -> Bool`
+- `pub fun Api.SDL_GetTicks(self) -> U64`
+- `pub fun Api.SDL_GetTicksNS(self) -> U64`
+- `pub fun Api.SDL_GetPerformanceCounter(self) -> U64`
+- `pub fun Api.SDL_GetPerformanceFrequency(self) -> U64`
+- `pub fun Api.SDL_Delay(self, ms: U32)`
+- `pub fun Api.SDL_DelayNS(self, ns: U64)`
+- `pub fun Api.SDL_ShowSimpleMessageBox(self, flags: SDL_MessageBoxFlags, title: Option[*U8], message: Option[*U8], window: Option[*SDL_Window]) -> Bool`
+- `pub fun Api.SDL_Vulkan_LoadLibrary(self, path: Option[*U8]) -> Bool`
+- `pub fun Api.SDL_Vulkan_UnloadLibrary(self)`
+- `pub fun Api.SDL_Vulkan_GetVkGetInstanceProcAddr(self) -> Option[*ffi.CVoid]`
+- `pub fun Api.SDL_Vulkan_GetInstanceExtensions(self, count: Option[*U32]) -> Option[*Option[*U8]]`
+- `pub fun Api.SDL_Vulkan_CreateSurface(self, window: Option[*SDL_Window], instance: VkInstance, allocator: Option[*ffi.CVoid], surface: Option[*U64]) -> Bool`
+- `pub fun Api.SDL_Vulkan_DestroySurface(self, instance: VkInstance, surface: VkSurfaceKHR, allocator: Option[*ffi.CVoid])`
+- `pub fun Api.SDL_Metal_CreateView(self, window: Option[*SDL_Window]) -> SDL_MetalView`
+- `pub fun Api.SDL_Metal_DestroyView(self, view: SDL_MetalView)`
+- `pub fun Api.SDL_Metal_GetLayer(self, view: SDL_MetalView) -> Option[*ffi.CVoid]`
+- `pub struct PlatformApi { /* private fields */ }` — Function pointer table for SDL3 timers, message boxes, Vulkan, and Metal hooks.
+- `pub struct RenderApi { /* private fields */ }` — Function pointer table for SDL3 2D rendering, textures, blend modes, clip rects, and surfaces.
+- `pub struct WindowApi { /* private fields */ }` — Function pointer table for SDL3 window management, display queries, and `SDL_free`.
+- `pub struct WindowSize { pub width: I32 pub height: I32 }` — Window pixel dimensions returned by `Window.GetSize()` and `Window.GetSizeInPixels()`.
+- `pub struct WindowPosition { pub x: I32 pub y: I32 }` — Window position in screen coordinates returned by `Window.GetPosition()`.
+- `pub struct TextureSize { pub width: F32 pub height: F32 }` — Texture dimensions returned by `Texture.GetSize()`.
+- `pub struct LockedTexture { pub pixels: *ffi.CVoid pub pitch: I32 }` — Locked texture pixel buffer and byte pitch returned by `Texture.Lock()`.
+- `pub struct DisplayInfo { pub id: SDL_DisplayID pub name: String pub bounds: SDL_Rect pub usableBounds: SDL_Rect pub contentScale: F32 }` — Snapshot of display metadata returned by `Context.GetDisplayInfo()`.
+- `pub struct MouseState { pub buttons: SDL_MouseButtonFlags pub x: F32 pub y: F32 }` — Snapshot of mouse button bitmask and cursor coordinates.
+- `pub fun ColorRgba(r: U8, g: U8, b: U8, a: U8) -> SDL_Color` — Constructs an `SDL_Color` with RGBA components.
+- `pub fun ColorRgb(r: U8, g: U8, b: U8) -> SDL_Color` — Constructs an opaque `SDL_Color` (`a = 255`).
+- `pub fun IntRect(x: I32, y: I32, w: I32, h: I32) -> SDL_Rect` — Constructs an integer `SDL_Rect`.
+- `pub fun Rect(x: F32, y: F32, w: F32, h: F32) -> SDL_FRect` — Constructs a floating-point `SDL_FRect`.
+- `pub fun Point(x: F32, y: F32) -> SDL_FPoint` — Constructs an `SDL_FPoint`.
+- `pub fun AudioSpec(format: SDL_AudioFormat, channels: I32, freq: I32) -> SDL_AudioSpec` — Constructs an `SDL_AudioSpec`.
+- `pub const COLOR_BLACK: SDL_Color`
+- `pub const COLOR_WHITE: SDL_Color`
+- `pub const COLOR_RED: SDL_Color`
+- `pub const COLOR_GREEN: SDL_Color`
+- `pub const COLOR_BLUE: SDL_Color`
+- `pub const COLOR_YELLOW: SDL_Color`
+- `pub const COLOR_CYAN: SDL_Color`
+- `pub const COLOR_MAGENTA: SDL_Color`
+- `pub const COLOR_TRANSPARENT: SDL_Color`
+- `pub struct Version { pub major: I32 pub minor: I32 pub micro: I32 }` — Decoded SDL3 semantic version (`major.minor.micro`).
+- `pub fun EncodeVersion(major: I32, minor: I32, micro: I32) -> I32` — Encodes `(major, minor, micro)` into SDL3's packed integer format.
+- `pub fun DecodeVersion(packed: I32) -> Version` — Decodes an SDL3 packed integer version (`SDL_GetVersion()`) into a `Version`.
+- `pub fun Version.New(major: I32, minor: I32, micro: I32) -> Version` — Constructs a `Version` from major, minor, and micro components.
+- `pub fun Version.Decode(packed: I32) -> Version` — Decodes an SDL3 packed version integer.
+- `pub fun Version.Encode(self) -> I32` — Encodes this version into SDL3's packed integer representation.
+- `pub fun Version.AtLeast(self, major: I32, minor: I32, micro: I32) -> Bool` — Returns `true` if this version is greater than or equal to `(major, minor, micro)`.
+- `pub fun Version.Equals(self, other: Version) -> Bool` — Returns `true` if both versions have identical major, minor, and micro values.
+- `pub fun Version.ToString(self) -> String` — Formats this version as `"major.minor.micro"`.
+- `pub struct Window { /* private fields */ }` — Managed SDL3 window handle.
+- `pub struct Renderer { /* private fields */ }` — Managed SDL3 2D renderer handle.
+- `pub struct Texture { /* private fields */ }` — Managed SDL3 texture handle.
+- `pub struct Surface { /* private fields */ }` — Managed SDL3 software surface handle.
+- `pub struct MetalView { /* private fields */ }` — Managed SDL3 Metal view handle.
+- `pub fun CreateSurface(width: I32, height: I32, format: SDL_PixelFormat) -> Result[Surface,SdlError]` — Allocates a new software surface with the given dimensions and pixel format.
+- `pub fun Window.Destroy(self)` — Destroys the underlying `SDL_Window` (idempotent; safe to call from `defer`).
+- `pub fun Window.Close(self)` — Alias for `Destroy()` to match `Close()` resource conventions.
+- `pub fun Window.IsValid(self) -> Bool` — Returns `true` if the window handle has not been destroyed.
+- `pub fun Window.RawPtr(self) -> Option[*SDL_Window]` — Returns the raw `SDL_Window` pointer, or `.None` if destroyed.
+- `pub fun Window.Id(self) -> Result[SDL_WindowID,SdlError]` — Returns the numeric window ID (`SDL_WindowID`).
+- `pub fun Window.GetTitle(self) -> Result[String,SdlError]` — Returns the current window title bar text.
+- `pub fun Window.SetTitle(self, title: String) -> Result[Unit,SdlError]` — Updates the window title bar text.
+- `pub fun Window.GetSize(self) -> Result[WindowSize,SdlError]` — Queries the current window dimensions in screen coordinates.
+- `pub fun Window.GetSizeInPixels(self) -> Result[WindowSize,SdlError]` — Queries the current window backing pixel dimensions (HiDPI aware).
+- `pub fun Window.SetSize(self, width: I32, height: I32) -> Result[Unit,SdlError]` — Resizes the window to `width` x `height`.
+- `pub fun Window.GetPosition(self) -> Result[WindowPosition,SdlError]` — Queries the current window top-left position in screen coordinates.
+- `pub fun Window.SetPosition(self, x: I32, y: I32) -> Result[Unit,SdlError]` — Moves the window to `(x, y)` in screen coordinates.
+- `pub fun Window.GetDisplayScale(self) -> Result[F32,SdlError]` — Returns the content display scale factor for this window (e.g. `2.0` on Retina).
+- `pub fun Window.GetPixelDensity(self) -> Result[F32,SdlError]` — Returns the pixel density ratio (backing pixels per screen point).
+- `pub fun Window.GetFlags(self) -> Result[SDL_WindowFlags,SdlError]` — Returns the current `SDL_WindowFlags` bitmask.
+- `pub fun Window.SetFullscreen(self, fullscreen: Bool) -> Result[Unit,SdlError]` — Toggles fullscreen mode on this window.
+- `pub fun Window.SetBordered(self, bordered: Bool) -> Result[Unit,SdlError]` — Enables or disables the window border/decorations.
+- `pub fun Window.SetResizable(self, resizable: Bool) -> Result[Unit,SdlError]` — Enables or disables user resizing of this window.
+- `pub fun Window.SetAlwaysOnTop(self, onTop: Bool) -> Result[Unit,SdlError]` — Sets whether the window stays above other windows.
+- `pub fun Window.SetMinimumSize(self, minW: I32, minH: I32) -> Result[Unit,SdlError]` — Sets the minimum allowed client area size.
+- `pub fun Window.SetMaximumSize(self, maxW: I32, maxH: I32) -> Result[Unit,SdlError]` — Sets the maximum allowed client area size.
+- `pub fun Window.SetOpacity(self, opacity: F32) -> Result[Unit,SdlError]` — Sets the window opacity (`0.0` transparent to `1.0` opaque).
+- `pub fun Window.GetOpacity(self) -> Result[F32,SdlError]` — Returns the current window opacity.
+- `pub fun Window.Show(self) -> Result[Unit,SdlError]` — Shows a hidden window.
+- `pub fun Window.Hide(self) -> Result[Unit,SdlError]` — Hides the window.
+- `pub fun Window.Raise(self) -> Result[Unit,SdlError]` — Raises the window above other windows and requests input focus.
+- `pub fun Window.Maximize(self) -> Result[Unit,SdlError]` — Maximizes the window.
+- `pub fun Window.Minimize(self) -> Result[Unit,SdlError]` — Minimizes the window.
+- `pub fun Window.Restore(self) -> Result[Unit,SdlError]` — Restores a minimized or maximized window.
+- `pub fun Window.Sync(self) -> Result[Unit,SdlError]` — Blocks until pending windowing operations complete.
+- `pub fun Window.StartTextInput(self) -> Result[Unit,SdlError]` — Starts accepting Unicode text input events (IME) for this window.
+- `pub fun Window.StopTextInput(self) -> Result[Unit,SdlError]` — Stops accepting Unicode text input events (IME) for this window.
+- `pub fun Window.TextInputActive(self) -> Result[Bool,SdlError]` — Returns `true` if text input (IME) is active for this window.
+- `pub fun Window.SetTextInputArea(self, rect: Option[SDL_Rect], cursor: I32) -> Result[Unit,SdlError]` — Sets the IME candidate window anchor rectangle and cursor offset.
+- `pub fun Window.WarpMouse(self, x: F32, y: F32) -> Result[Unit,SdlError]` — Moves the mouse cursor to `(x, y)` inside this window.
+- `pub fun Window.SetRelativeMouseMode(self, enabled: Bool) -> Result[Unit,SdlError]` — Enables or disables relative mouse mode for this window.
+- `pub fun Window.GetRelativeMouseMode(self) -> Result[Bool,SdlError]` — Returns `true` if relative mouse mode is enabled for this window.
+- `pub fun Window.CreateVulkanSurface(self, instance: VkInstance, allocator: Option[*ffi.CVoid]) -> Result[VkSurfaceKHR,SdlError]` — Creates a Vulkan rendering surface for this window.
+- `pub fun Window.CreateMetalView(self) -> Result[MetalView,SdlError]` — Creates a Metal view backed by a `CAMetalLayer` for this window.
+- `pub fun Window.CreateRenderer(self, driverName: String) -> Result[Renderer,SdlError]` — Creates a 2D renderer for this window. Pass `""` for `driverName` to use the default driver.
+- `pub fun Renderer.Destroy(self)` — Destroys the underlying `SDL_Renderer` (idempotent; safe to call from `defer`).
+- `pub fun Renderer.Close(self)` — Alias for `Destroy()`.
+- `pub fun Renderer.IsValid(self) -> Bool` — Returns `true` if the renderer handle has not been destroyed.
+- `pub fun Renderer.RawPtr(self) -> Option[*SDL_Renderer]` — Returns the raw `SDL_Renderer` pointer, or `.None` if destroyed.
+- `pub fun Renderer.GetName(self) -> Result[String,SdlError]` — Returns the active renderer backend name (e.g. `"metal"`, `"opengl"`, `"software"`).
+- `pub fun Renderer.SetDrawColor(self, r: U8, g: U8, b: U8, a: U8) -> Result[Unit,SdlError]` — Sets the active draw color using individual RGBA channels.
+- `pub fun Renderer.GetDrawColor(self) -> Result[SDL_Color,SdlError]` — Gets the active draw color as an `SDL_Color`.
+- `pub fun Renderer.SetColor(self, color: SDL_Color) -> Result[Unit,SdlError]` — Sets the active draw color from an `SDL_Color`.
+- `pub fun Renderer.SetDrawBlendMode(self, blendMode: SDL_BlendMode) -> Result[Unit,SdlError]` — Sets the blend mode used for drawing operations.
+- `pub fun Renderer.GetDrawBlendMode(self) -> Result[SDL_BlendMode,SdlError]` — Gets the blend mode used for drawing operations.
+- `pub fun Renderer.Clear(self) -> Result[Unit,SdlError]` — Clears the current rendering target with the active draw color.
+- `pub fun Renderer.Present(self) -> Result[Unit,SdlError]` — Presents any rendering performed since the previous call.
+- `pub fun Renderer.DrawPoint(self, x: F32, y: F32) -> Result[Unit,SdlError]` — Draws a single point at `(x, y)`.
+- `pub fun Renderer.DrawLine(self, x1: F32, y1: F32, x2: F32, y2: F32) -> Result[Unit,SdlError]` — Draws a line between `(x1, y1)` and `(x2, y2)`.
+- `pub fun Renderer.DrawRect(self, rect: SDL_FRect) -> Result[Unit,SdlError]` — Draws the outline of `rect`.
+- `pub fun Renderer.FillRect(self, rect: SDL_FRect) -> Result[Unit,SdlError]` — Fills `rect` with the active draw color.
+- `pub fun Renderer.FillFull(self) -> Result[Unit,SdlError]` — Fills the entire rendering target with the active draw color.
+- `pub fun Renderer.DrawTexture(self, texture: Texture, srcRect: Option[SDL_FRect], dstRect: Option[SDL_FRect]) -> Result[Unit,SdlError]` — Draws `texture` (or a subregion) into `dstRect` (or the whole target).
+- `pub fun Renderer.DrawTextureRotated(self, texture: Texture, srcRect: Option[SDL_FRect], dstRect: Option[SDL_FRect], angle: F64, center: Option[SDL_FPoint], flip: SDL_FlipMode) -> Result[Unit,SdlError]` — Draws `texture` rotated by `angle` degrees around `center` with optional `flip`.
+- `pub fun Renderer.SetClipRect(self, rect: Option[SDL_Rect]) -> Result[Unit,SdlError]` — Sets the clipping rectangle, or disables clipping when `.None`.
+- `pub fun Renderer.GetClipRect(self) -> Result[SDL_Rect,SdlError]` — Gets the active clipping rectangle.
+- `pub fun Renderer.IsClipEnabled(self) -> Result[Bool,SdlError]` — Returns `true` if clipping is currently enabled.
+- `pub fun Renderer.SetViewport(self, rect: Option[SDL_Rect]) -> Result[Unit,SdlError]` — Sets the drawing viewport rectangle, or resets to the whole target when `.None`.
+- `pub fun Renderer.GetViewport(self) -> Result[SDL_Rect,SdlError]` — Gets the active drawing viewport rectangle.
+- `pub fun Renderer.SetScale(self, scaleX: F32, scaleY: F32) -> Result[Unit,SdlError]` — Sets the horizontal and vertical drawing scale factors.
+- `pub fun Renderer.SetLogicalPresentation(self, width: I32, height: I32, mode: SDL_RendererLogicalPresentation) -> Result[Unit,SdlError]` — Sets the device-independent logical resolution and presentation mode.
+- `pub fun Renderer.SetVSync(self, vsync: I32) -> Result[Unit,SdlError]` — Configures vertical synchronization (`0` disabled, `1` synced, `-1` adaptive).
+- `pub fun Renderer.SetTarget(self, texture: Option[Texture]) -> Result[Unit,SdlError]` — Sets the current rendering target texture, or resets to the window when `.None`.
+- `pub fun Renderer.CreateTexture(self, format: SDL_PixelFormat, access: SDL_TextureAccess, width: I32, height: I32) -> Result[Texture,SdlError]` — Creates a texture for this renderer.
+- `pub fun Renderer.CreateTextureFromSurface(self, surface: Surface) -> Result[Texture,SdlError]` — Creates a texture populated from an existing software `Surface`.
+- `pub fun Texture.FromRaw(api: ^Api, ptr: *SDL_Texture) -> Texture` — Wraps a raw `SDL_Texture` pointer for `defer`-managed destruction.
+- `pub fun Texture.Destroy(self)` — Destroys the underlying `SDL_Texture` (idempotent; safe to call from `defer`).
+- `pub fun Texture.Close(self)` — Alias for `Destroy()`.
+- `pub fun Texture.IsValid(self) -> Bool` — Returns `true` if the texture handle has not been destroyed.
+- `pub fun Texture.RawPtr(self) -> Option[*SDL_Texture]` — Returns the raw `SDL_Texture` pointer, or `.None` if destroyed.
+- `pub fun Texture.GetSize(self) -> Result[TextureSize,SdlError]` — Queries the texture dimensions in pixels.
+- `pub fun Texture.SetBlendMode(self, blendMode: SDL_BlendMode) -> Result[Unit,SdlError]` — Sets the blend mode used when rendering this texture.
+- `pub fun Texture.SetAlphaMod(self, alpha: U8) -> Result[Unit,SdlError]` — Sets the alpha modulation multiplier (`0..=255`).
+- `pub fun Texture.SetColorMod(self, r: U8, g: U8, b: U8) -> Result[Unit,SdlError]` — Sets the RGB color modulation multipliers (`0..=255`).
+- `pub fun Texture.Update(self, rect: Option[SDL_Rect], pixels: List[U8], pitch: I32) -> Result[Unit,SdlError]` — Uploads raw pixel data to the texture (or a sub-rectangle).
+- `pub fun Texture.Lock(self, rect: Option[SDL_Rect]) -> Result[LockedTexture,SdlError]` — Locks a streaming texture region for direct pixel writes. Pair with `Unlock()`.
+- `pub fun Texture.Unlock(self)` — Unlocks a previously locked streaming texture.
+- `pub fun Surface.Destroy(self)` — Destroys the underlying `SDL_Surface` (idempotent; safe from `defer`).
+- `pub fun Surface.Close(self)` — Alias for `Destroy()`.
+- `pub fun Surface.IsValid(self) -> Bool` — Returns `true` if the surface handle has not been destroyed.
+- `pub fun Surface.RawPtr(self) -> Option[*SDL_Surface]` — Returns the raw `SDL_Surface` pointer, or `.None` if destroyed.
+- `pub fun Surface.FillRect(self, rect: Option[SDL_Rect], color: U32) -> Result[Unit,SdlError]` — Fills `rect` (or the whole surface when `.None`) with a packed pixel color.
+- `pub fun Surface.BlitTo(self, srcRect: Option[SDL_Rect], dst: Surface, dstRect: Option[SDL_Rect]) -> Result[Unit,SdlError]` — Copies pixels from this surface into `dst`.
+- `pub fun MetalView.Destroy(self)` — Destroys the underlying `SDL_MetalView` (idempotent; safe from `defer`).
+- `pub fun MetalView.Close(self)` — Alias for `Destroy()`.
+- `pub fun MetalView.IsValid(self) -> Bool` — Returns `true` if the Metal view handle has not been destroyed.
+- `pub fun MetalView.RawPtr(self) -> SDL_MetalView` — Returns the raw `SDL_MetalView` pointer, or `.None` if destroyed.
+- `pub fun MetalView.Layer(self) -> Result[Option[*ffi.CVoid],SdlError]` — Returns the underlying `CAMetalLayer` pointer associated with this view.
+

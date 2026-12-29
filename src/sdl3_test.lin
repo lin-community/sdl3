@@ -127,6 +127,7 @@ fun TestEventWrapperUnionAccess(t: ^testing.Test) {
 
 	// Populate a synthetic SDL_KeyboardEvent inside SDL_Event union.
 	var raw = ZeroEvent()
+	// SAFETY: SDL_Event is a 128-byte @ReprC union; writing its key variant initializes all accessed fields.
 	unsafe {
 		raw.key = SDL_KeyboardEvent{
 			type_: SDL_EVENT_KEY_DOWN as U32
@@ -156,6 +157,7 @@ fun TestEventWrapperUnionAccess(t: ^testing.Test) {
 
 	// Populate a synthetic window resized event.
 	var winRaw = ZeroEvent()
+	// SAFETY: SDL_Event is a 128-byte @ReprC union; writing its window variant initializes all accessed fields.
 	unsafe {
 		winRaw.window = SDL_WindowEvent{
 			type_: SDL_EVENT_WINDOW_RESIZED as U32
@@ -304,6 +306,7 @@ fun TestZeroEventNoHeapAndEventAccessors(t: ^testing.Test) {
 	t.Equal(ev.Type(), 0 as U32)
 	t.Equal(ev.Timestamp(), 0 as U64)
 	let raw = ZeroEvent()
+	// SAFETY: ZeroEvent() zero-initializes all 128 bytes of SDL_Event, so reading type_ is well-defined.
 	t.Equal(unsafe raw.type_, 0 as U32)
 	t.Equal(SizeOf[SDL_Event](), 128)
 }
@@ -406,6 +409,7 @@ fun TestConcurrentDefaultLoader(t: ^testing.Test) {
 @Test
 fun TestLoadLibraryFromEmptyPathUsesFreshHandle(t: ^testing.Test) {
 	if !IsAvailable() {
+		t.Skip("SDL3 shared library not available on host")
 		return
 	}
 	let before = LoadedLibraryPath()

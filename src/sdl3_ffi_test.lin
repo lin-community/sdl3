@@ -8,12 +8,15 @@ fun RequireMockLib(t: ^testing.Test) -> String {
 	match os.LookupEnv("LIN_SDL3_LIB") {
 		.Some(p) => {
 			if p == "" {
+				t.Skip("LIN_SDL3_LIB is empty")
 				return ""
 			}
-			_ = t
 			p
 		}
-		.None => ""
+		.None => {
+			t.Skip("LIN_SDL3_LIB is not set")
+			""
+		}
 	}
 }
 
@@ -277,6 +280,7 @@ fun TestEndToEndMockEventsInputGamepadClipboard(t: ^testing.Test) {
 
 	// Push & poll 128-byte SDL_Event roundtrip
 	var raw = ZeroEvent()
+	// SAFETY: SDL_Event is a 128-byte @ReprC union; writing its key variant initializes all accessed fields.
 	unsafe {
 		raw.key = SDL_KeyboardEvent{
 			type_: SDL_EVENT_KEY_DOWN as U32
