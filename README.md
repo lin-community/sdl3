@@ -1,12 +1,27 @@
 # sdl3
 
-SDL3 core C API dynamic FFI bindings and idiomatic Lin wrappers for windowing, events, 2D rendering, audio streams, and timers.
+English | [简体中文](README.zh-CN.md)
+
+SDL3 core C API dynamic FFI bindings and idiomatic [Lin](https://github.com/linlang-dev/lin) (`>= 0.22.0`) wrappers for windowing, events, 2D rendering, audio streams, gamepads, properties, and timers.
+
+## Requirements
+
+- **Lin**: `>= 0.22.0`
+- **Dependency**: `"lin-community/dynload" = ">=0.1.5"`
+
+## Installation
+
+```toml
+[dependencies]
+"lin-community/sdl3" = "0.1.3"
+```
 
 Raw bindings (`src/raw.lin`) are generated directly from `headers/sdl3.h` using `bindgen --mode dynamic` (`core.ffi` C ABI types + `std.ffi` C-string helpers + `LoadLibraryA`/`dlopen`, zero link-time C toolchain dependency).
 
 ## Features
 
-- **Dynamic Loading (`core.ffi` + `std.ffi`)**: Loads `SDL3` at runtime with cross-platform candidate resolution (`SDL3.dll` / `libSDL3.so.0` / `libSDL3.so` / `libSDL3.0.dylib` / `libSDL3.dylib`) and `LIN_SDL3_LIB` environment variable override.
+- **169 Dynamic SDL3 Symbols Across 6 Modular Sub-Tables**: organized into `CoreApi` (`src/raw_core.lin`), `WindowApi` (`src/raw_window.lin`), `RenderApi` (`src/raw_render.lin`), `InputApi` (`src/raw_input.lin`), `AudioApi` (`src/raw_audio.lin`), and `PlatformApi` (`src/raw_platform.lin`), plus high-level `Gamepad` (`src/gamepad.lin`), `Properties` (`src/properties.lin`), `Surface`, and `MetalView` wrappers.
+- **Dynamic Loading (`core.ffi` + `std.ffi` via `dynload`)**: Loads `SDL3` at runtime with cross-platform candidate resolution (`SDL3.dll` / `libSDL3.so.0` / `libSDL3.so` / `libSDL3.0.dylib` / `libSDL3.dylib`) and `LIN_SDL3_LIB` environment variable override.
 - **Idiomatic `defer` Resource Management**: `Context`, `Window`, `Renderer`, `Texture`, and `AudioStream` all provide idempotent `Destroy()`/`Close()`/`Quit()` methods designed for Lin's `defer`.
 - **Per-Context Shutdown**: `Context.Quit()` calls `SDL_QuitSubSystem(flags)` rather than global `SDL_Quit()`, so tearing down one context does not destroy subsystems initialized by other live contexts. Top-level `sdl3.Quit()` remains the explicit global shutdown.
 - **Zero-Allocation Event Polling**: `ZeroEvent()` / `PollEvent()` initialize the 128-byte `SDL_Event` on the stack; `AudioStream.PutData` passes pinned list storage directly to SDL without an intermediate copy.
@@ -88,6 +103,16 @@ lin fmt --check .
 lin check --deny-warnings .
 lin test --no-cache -v .
 ```
+
+## Benchmarks
+
+Recorded reference medians (`aarch64-macos`):
+
+| Benchmark | Median |
+| :--- | :---: |
+| `BenchCandidateLibraryPaths` | `773.5 ns` |
+| `BenchEncodeDecodeVersion` | `10.6 ns` |
+| `BenchColorAndRect` | `8.4 ns` |
 
 ## License
 
