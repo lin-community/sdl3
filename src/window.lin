@@ -1,4 +1,4 @@
-//! Idiomatic `Window`, `Renderer`, `Texture`, `Surface`, and `MetalView` wrappers for `defer`-based cleanup.
+//! Idiomatic `Window` wrapper for `defer`-based cleanup and windowing operations.
 
 import core.alloc
 import core.ffi
@@ -9,26 +9,6 @@ struct WindowState {
 	ptr: ?*SDL_Window
 }
 
-struct RendererState {
-	api: ^Api
-	ptr: ?*SDL_Renderer
-}
-
-struct TextureState {
-	api: ^Api
-	ptr: ?*SDL_Texture
-}
-
-struct SurfaceState {
-	api: ^Api
-	ptr: ?*SDL_Surface
-}
-
-struct MetalViewState {
-	api: ^Api
-	view: SDL_MetalView
-}
-
 /// Managed SDL3 window handle.
 ///
 /// Use with `defer win.Destroy()` for deterministic cleanup.
@@ -36,66 +16,14 @@ pub struct Window {
 	state: ^WindowState
 }
 
-/// Managed SDL3 2D renderer handle.
-///
-/// Use with `defer ren.Destroy()` before destroying its parent `Window`.
-pub struct Renderer {
-	state: ^RendererState
-}
-
-/// Managed SDL3 texture handle.
-///
-/// Use with `defer tex.Destroy()` before destroying its parent `Renderer`.
-pub struct Texture {
-	state: ^TextureState
-}
-
-/// Managed SDL3 software surface handle.
-///
-/// Use with `defer surf.Destroy()` for deterministic cleanup.
-pub struct Surface {
-	state: ^SurfaceState
-}
-
-/// Managed SDL3 Metal view handle.
-///
-/// Use with `defer mv.Destroy()` before destroying its parent `Window`.
-pub struct MetalView {
-	state: ^MetalViewState
-}
-
 fun NewWindowFromRaw(api: ^Api, ptr: *SDL_Window) -> Window {
 	Window{ state: box WindowState{ api: api; ptr: .Some(ptr) } }
 }
 
-fun NewRendererFromRaw(api: ^Api, ptr: *SDL_Renderer) -> Renderer {
-	Renderer{ state: box RendererState{ api: api; ptr: .Some(ptr) } }
-}
-
-fun NewTextureFromRaw(api: ^Api, ptr: *SDL_Texture) -> Texture {
-	Texture{ state: box TextureState{ api: api; ptr: .Some(ptr) } }
-}
-
-fun NewSurfaceFromRaw(api: ^Api, ptr: *SDL_Surface) -> Surface {
-	Surface{ state: box SurfaceState{ api: api; ptr: .Some(ptr) } }
-}
-
-fun NewMetalViewFromRaw(api: ^Api, view: *ffi.CVoid) -> MetalView {
-	MetalView{ state: box MetalViewState{ api: api; view: .Some(view) } }
-}
-
-/// Allocates a new software surface with the given dimensions and pixel format.
-pub fun CreateSurface(width: I32, height: I32, format: SDL_PixelFormat) -> Surface ! SdlError {
-	let api = match LoadApi("") {
-		.Ok(a) => a
-		.Err(e) => return .Err(SdlError.FromLoadError(e))
-	}
-	if width <= 0 || height <= 0 {
-		return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "surface dimensions must be positive"))
-	}
-	match api.SDL_CreateSurface(width, height, format) {
-		.Some(s) => .Ok(NewSurfaceFromRaw(api, s))
-		.None => .Err(SdlError.FromApi(api, "SDL_CreateSurface failed"))
+fun RequireWindowPtr(win: Window) -> *SDL_Window ! SdlError {
+	match win.state.ptr {
+		.Some(p) => .Ok(p)
+		.None => .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
 	}
 }
 
@@ -128,28 +56,19 @@ def Window {
 
 	/// Returns the numeric window ID (`SDL_WindowID`).
 	pub fun Id(self) -> SDL_WindowID ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		.Ok(self.state.api.SDL_GetWindowID(.Some(ptr)))
 	}
 
 	/// Returns the current window title bar text.
 	pub fun GetTitle(self) -> String ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		.Ok(ReadCStringOr(self.state.api.SDL_GetWindowTitle(.Some(ptr)), ""))
 	}
 
 	/// Updates the window title bar text.
 	pub fun SetTitle(self, title: String) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		match sffi.ToCString(title) {
 			.Some(ctitle) => {
 				defer {
@@ -167,10 +86,7 @@ def Window {
 
 	/// Queries the current window dimensions in screen coordinates.
 	pub fun GetSize(self) -> WindowSize ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		var w: I32 = 0
 		var h: I32 = 0
 		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
@@ -183,10 +99,7 @@ def Window {
 
 	/// Queries the current window backing pixel dimensions (HiDPI aware).
 	pub fun GetSizeInPixels(self) -> WindowSize ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		var w: I32 = 0
 		var h: I32 = 0
 		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
@@ -199,10 +112,7 @@ def Window {
 
 	/// Resizes the window to `width` x `height`.
 	pub fun SetSize(self, width: I32, height: I32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if width <= 0 || height <= 0 {
 			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "window dimensions must be positive"))
 		}
@@ -214,10 +124,7 @@ def Window {
 
 	/// Queries the current window top-left position in screen coordinates.
 	pub fun GetPosition(self) -> WindowPosition ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		var x: I32 = 0
 		var y: I32 = 0
 		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
@@ -229,10 +136,7 @@ def Window {
 
 	/// Moves the window to `(x, y)` in screen coordinates.
 	pub fun SetPosition(self, x: I32, y: I32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowPosition(.Some(ptr), x, y) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowPosition failed"))
 		}
@@ -241,37 +145,25 @@ def Window {
 
 	/// Returns the content display scale factor for this window (e.g. `2.0` on Retina).
 	pub fun GetDisplayScale(self) -> F32 ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		.Ok(self.state.api.SDL_GetWindowDisplayScale(.Some(ptr)))
 	}
 
 	/// Returns the pixel density ratio (backing pixels per screen point).
 	pub fun GetPixelDensity(self) -> F32 ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		.Ok(self.state.api.SDL_GetWindowPixelDensity(.Some(ptr)))
 	}
 
 	/// Returns the current `SDL_WindowFlags` bitmask.
 	pub fun GetFlags(self) -> SDL_WindowFlags ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		.Ok(self.state.api.SDL_GetWindowFlags(.Some(ptr)))
 	}
 
 	/// Toggles fullscreen mode on this window.
 	pub fun SetFullscreen(self, fullscreen: Bool) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowFullscreen(.Some(ptr), fullscreen) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowFullscreen failed"))
 		}
@@ -280,10 +172,7 @@ def Window {
 
 	/// Enables or disables the window border/decorations.
 	pub fun SetBordered(self, bordered: Bool) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowBordered(.Some(ptr), bordered) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowBordered failed"))
 		}
@@ -292,10 +181,7 @@ def Window {
 
 	/// Enables or disables user resizing of this window.
 	pub fun SetResizable(self, resizable: Bool) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowResizable(.Some(ptr), resizable) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowResizable failed"))
 		}
@@ -304,10 +190,7 @@ def Window {
 
 	/// Sets whether the window stays above other windows.
 	pub fun SetAlwaysOnTop(self, onTop: Bool) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowAlwaysOnTop(.Some(ptr), onTop) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowAlwaysOnTop failed"))
 		}
@@ -316,10 +199,7 @@ def Window {
 
 	/// Sets the minimum allowed client area size.
 	pub fun SetMinimumSize(self, minW: I32, minH: I32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowMinimumSize(.Some(ptr), minW, minH) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowMinimumSize failed"))
 		}
@@ -328,10 +208,7 @@ def Window {
 
 	/// Sets the maximum allowed client area size.
 	pub fun SetMaximumSize(self, maxW: I32, maxH: I32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowMaximumSize(.Some(ptr), maxW, maxH) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowMaximumSize failed"))
 		}
@@ -340,10 +217,7 @@ def Window {
 
 	/// Sets the window opacity (`0.0` transparent to `1.0` opaque).
 	pub fun SetOpacity(self, opacity: F32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowOpacity(.Some(ptr), opacity) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowOpacity failed"))
 		}
@@ -352,19 +226,13 @@ def Window {
 
 	/// Returns the current window opacity.
 	pub fun GetOpacity(self) -> F32 ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		.Ok(self.state.api.SDL_GetWindowOpacity(.Some(ptr)))
 	}
 
 	/// Shows a hidden window.
 	pub fun Show(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_ShowWindow(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_ShowWindow failed"))
 		}
@@ -373,10 +241,7 @@ def Window {
 
 	/// Hides the window.
 	pub fun Hide(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_HideWindow(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_HideWindow failed"))
 		}
@@ -385,10 +250,7 @@ def Window {
 
 	/// Raises the window above other windows and requests input focus.
 	pub fun Raise(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_RaiseWindow(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_RaiseWindow failed"))
 		}
@@ -397,10 +259,7 @@ def Window {
 
 	/// Maximizes the window.
 	pub fun Maximize(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_MaximizeWindow(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_MaximizeWindow failed"))
 		}
@@ -409,10 +268,7 @@ def Window {
 
 	/// Minimizes the window.
 	pub fun Minimize(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_MinimizeWindow(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_MinimizeWindow failed"))
 		}
@@ -421,10 +277,7 @@ def Window {
 
 	/// Restores a minimized or maximized window.
 	pub fun Restore(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_RestoreWindow(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_RestoreWindow failed"))
 		}
@@ -433,10 +286,7 @@ def Window {
 
 	/// Blocks until pending windowing operations complete.
 	pub fun Sync(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SyncWindow(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SyncWindow failed"))
 		}
@@ -445,10 +295,7 @@ def Window {
 
 	/// Starts accepting Unicode text input events (IME) for this window.
 	pub fun StartTextInput(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_StartTextInput(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_StartTextInput failed"))
 		}
@@ -457,10 +304,7 @@ def Window {
 
 	/// Stops accepting Unicode text input events (IME) for this window.
 	pub fun StopTextInput(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_StopTextInput(.Some(ptr)) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_StopTextInput failed"))
 		}
@@ -469,19 +313,13 @@ def Window {
 
 	/// Returns `true` if text input (IME) is active for this window.
 	pub fun TextInputActive(self) -> Bool ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		.Ok(self.state.api.SDL_TextInputActive(.Some(ptr)))
 	}
 
 	/// Sets the IME candidate window anchor rectangle and cursor offset.
 	pub fun SetTextInputArea(self, rect: ?SDL_Rect, cursor: I32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		let ok = match rect {
 			.Some(r) => {
 				var area = r
@@ -498,20 +336,14 @@ def Window {
 
 	/// Moves the mouse cursor to `(x, y)` inside this window.
 	pub fun WarpMouse(self, x: F32, y: F32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		self.state.api.SDL_WarpMouseInWindow(.Some(ptr), x, y)
 		.Ok(.())
 	}
 
 	/// Enables or disables relative mouse mode for this window.
 	pub fun SetRelativeMouseMode(self, enabled: Bool) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if !self.state.api.SDL_SetWindowRelativeMouseMode(.Some(ptr), enabled) {
 			return .Err(SdlError.FromApi(self.state.api, "SDL_SetWindowRelativeMouseMode failed"))
 		}
@@ -520,19 +352,13 @@ def Window {
 
 	/// Returns `true` if relative mouse mode is enabled for this window.
 	pub fun GetRelativeMouseMode(self) -> Bool ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		.Ok(self.state.api.SDL_GetWindowRelativeMouseMode(.Some(ptr)))
 	}
 
 	/// Creates a Vulkan rendering surface for this window.
 	pub fun CreateVulkanSurface(self, instance: VkInstance, allocator: ?*ffi.CVoid) -> VkSurfaceKHR ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		var surface: VkSurfaceKHR = 0
 		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
 		if !self.state.api.SDL_Vulkan_CreateSurface(.Some(ptr), instance, allocator, .Some(unsafe &surface)) {
@@ -543,10 +369,7 @@ def Window {
 
 	/// Creates a Metal view backed by a `CAMetalLayer` for this window.
 	pub fun CreateMetalView(self) -> MetalView ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		match self.state.api.SDL_Metal_CreateView(.Some(ptr)) {
 			.Some(v) => .Ok(NewMetalViewFromRaw(self.state.api, v))
 			.None => .Err(SdlError.FromApi(self.state.api, "SDL_Metal_CreateView failed"))
@@ -555,10 +378,7 @@ def Window {
 
 	/// Creates a 2D renderer for this window. Pass `""` for `driverName` to use the default driver.
 	pub fun CreateRenderer(self, driverName: String) -> Renderer ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "window has been destroyed"))
-		}
+		let ptr = try RequireWindowPtr(self)
 		if driverName == "" {
 			match self.state.api.SDL_CreateRenderer(.Some(ptr), .None) {
 				.Some(r) => .Ok(NewRendererFromRaw(self.state.api, r))
@@ -579,731 +399,5 @@ def Window {
 				.None => .Err(SdlError.New(ERR_INVALID_ARGUMENT, "renderer driver name contains an interior NUL byte"))
 			}
 		}
-	}
-}
-
-def Renderer {
-	/// Destroys the underlying `SDL_Renderer` (idempotent; safe to call from `defer`).
-	pub fun Destroy(self) {
-		if let .Some(p) = self.state.ptr {
-			self.state.api.SDL_DestroyRenderer(.Some(p))
-			self.state.ptr = .None
-		}
-	}
-
-	/// Alias for `Destroy()`.
-	pub fun Close(self) {
-		self.Destroy()
-	}
-
-	/// Returns `true` if the renderer handle has not been destroyed.
-	pub fun IsValid(self) -> Bool {
-		match self.state.ptr {
-			.Some(_) => true
-			.None => false
-		}
-	}
-
-	/// Returns the raw `SDL_Renderer` pointer, or `.None` if destroyed.
-	pub fun RawPtr(self) -> ?*SDL_Renderer {
-		self.state.ptr
-	}
-
-	/// Returns the active renderer backend name (e.g. `"metal"`, `"opengl"`, `"software"`).
-	pub fun GetName(self) -> String ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		.Ok(ReadCStringOr(self.state.api.SDL_GetRendererName(.Some(ptr)), ""))
-	}
-
-	/// Sets the active draw color using individual RGBA channels.
-	pub fun SetDrawColor(self, r: U8, g: U8, b: U8, a: U8) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_SetRenderDrawColor(.Some(ptr), r, g, b, a) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderDrawColor failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Gets the active draw color as an `SDL_Color`.
-	pub fun GetDrawColor(self) -> SDL_Color ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		var r: U8 = 0
-		var g: U8 = 0
-		var b: U8 = 0
-		var a: U8 = 0
-		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
-		if !self.state.api.SDL_GetRenderDrawColor(
-				.Some(ptr),
-				.Some(unsafe &r),
-				.Some(unsafe &g),
-				.Some(unsafe &b),
-				.Some(unsafe &a),
-			) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_GetRenderDrawColor failed"))
-		}
-		.Ok(SDL_Color{
-			r: r
-			g: g
-			b: b
-			a: a
-		})
-	}
-
-	/// Sets the active draw color from an `SDL_Color`.
-	pub fun SetColor(self, color: SDL_Color) -> Unit ! SdlError {
-		self.SetDrawColor(color.r, color.g, color.b, color.a)
-	}
-
-	/// Sets the blend mode used for drawing operations.
-	pub fun SetDrawBlendMode(self, blendMode: SDL_BlendMode) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_SetRenderDrawBlendMode(.Some(ptr), blendMode) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderDrawBlendMode failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Gets the blend mode used for drawing operations.
-	pub fun GetDrawBlendMode(self) -> SDL_BlendMode ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		var mode: SDL_BlendMode = 0
-		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-		if !self.state.api.SDL_GetRenderDrawBlendMode(.Some(ptr), .Some(unsafe &mode)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_GetRenderDrawBlendMode failed"))
-		}
-		.Ok(mode)
-	}
-
-	/// Clears the current rendering target with the active draw color.
-	pub fun Clear(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_RenderClear(.Some(ptr)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderClear failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Presents any rendering performed since the previous call.
-	pub fun Present(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_RenderPresent(.Some(ptr)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderPresent failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Draws a single point at `(x, y)`.
-	pub fun DrawPoint(self, x: F32, y: F32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_RenderPoint(.Some(ptr), x, y) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderPoint failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Draws a line between `(x1, y1)` and `(x2, y2)`.
-	pub fun DrawLine(self, x1: F32, y1: F32, x2: F32, y2: F32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_RenderLine(.Some(ptr), x1, y1, x2, y2) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderLine failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Draws the outline of `rect`.
-	pub fun DrawRect(self, rect: SDL_FRect) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		var r = rect
-		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
-		if !self.state.api.SDL_RenderRect(.Some(ptr), .Some(unsafe &r)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderRect failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Fills `rect` with the active draw color.
-	pub fun FillRect(self, rect: SDL_FRect) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		var r = rect
-		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
-		if !self.state.api.SDL_RenderFillRect(.Some(ptr), .Some(unsafe &r)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderFillRect failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Fills the entire rendering target with the active draw color.
-	pub fun FillFull(self) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_RenderFillRect(.Some(ptr), .None) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderFillRect failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Draws `texture` (or a subregion) into `dstRect` (or the whole target).
-	pub fun DrawTexture(self, texture: Texture, srcRect: ?SDL_FRect, dstRect: ?SDL_FRect) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		let tptr = match texture.RawPtr() {
-			.Some(t) => t
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
-		}
-		var s = IntZeroFRect()
-		var d = IntZeroFRect()
-		let sp: ?*SDL_FRect = match srcRect {
-			.Some(r) => {
-				s = r
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &s)
-			}
-			.None => .None
-		}
-		let dp: ?*SDL_FRect = match dstRect {
-			.Some(r) => {
-				d = r
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &d)
-			}
-			.None => .None
-		}
-		if !self.state.api.SDL_RenderTexture(.Some(ptr), .Some(tptr), sp, dp) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderTexture failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Draws `texture` rotated by `angle` degrees around `center` with optional `flip`.
-	pub fun DrawTextureRotated(
-		self,
-		texture: Texture,
-		srcRect: ?SDL_FRect,
-		dstRect: ?SDL_FRect,
-		angle: F64,
-		center: ?SDL_FPoint,
-		flip: SDL_FlipMode,
-	) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		let tptr = match texture.RawPtr() {
-			.Some(t) => t
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
-		}
-		var s = IntZeroFRect()
-		var d = IntZeroFRect()
-		var c = SDL_FPoint{ x: 0.0; y: 0.0 }
-		let sp: ?*SDL_FRect = match srcRect {
-			.Some(r) => {
-				s = r
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &s)
-			}
-			.None => .None
-		}
-		let dp: ?*SDL_FRect = match dstRect {
-			.Some(r) => {
-				d = r
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &d)
-			}
-			.None => .None
-		}
-		let cp: ?*SDL_FPoint = match center {
-			.Some(pt) => {
-				c = pt
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &c)
-			}
-			.None => .None
-		}
-		if !self.state.api.SDL_RenderTextureRotated(.Some(ptr), .Some(tptr), sp, dp, angle, cp, flip) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderTextureRotated failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Sets the clipping rectangle, or disables clipping when `.None`.
-	pub fun SetClipRect(self, rect: ?SDL_Rect) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		let ok = match rect {
-			.Some(r) => {
-				var cr = r
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				self.state.api.SDL_SetRenderClipRect(.Some(ptr), .Some(unsafe &cr))
-			}
-			.None => self.state.api.SDL_SetRenderClipRect(.Some(ptr), .None)
-		}
-		if !ok {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderClipRect failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Gets the active clipping rectangle.
-	pub fun GetClipRect(self) -> SDL_Rect ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		var r = IntRect(0, 0, 0, 0)
-		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-		if !self.state.api.SDL_GetRenderClipRect(.Some(ptr), .Some(unsafe &r)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_GetRenderClipRect failed"))
-		}
-		.Ok(r)
-	}
-
-	/// Returns `true` if clipping is currently enabled.
-	pub fun IsClipEnabled(self) -> Bool ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		.Ok(self.state.api.SDL_RenderClipEnabled(.Some(ptr)))
-	}
-
-	/// Sets the drawing viewport rectangle, or resets to the whole target when `.None`.
-	pub fun SetViewport(self, rect: ?SDL_Rect) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		let ok = match rect {
-			.Some(r) => {
-				var vr = r
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				self.state.api.SDL_SetRenderViewport(.Some(ptr), .Some(unsafe &vr))
-			}
-			.None => self.state.api.SDL_SetRenderViewport(.Some(ptr), .None)
-		}
-		if !ok {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderViewport failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Gets the active drawing viewport rectangle.
-	pub fun GetViewport(self) -> SDL_Rect ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		var r = IntRect(0, 0, 0, 0)
-		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-		if !self.state.api.SDL_GetRenderViewport(.Some(ptr), .Some(unsafe &r)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_GetRenderViewport failed"))
-		}
-		.Ok(r)
-	}
-
-	/// Sets the horizontal and vertical drawing scale factors.
-	pub fun SetScale(self, scaleX: F32, scaleY: F32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_SetRenderScale(.Some(ptr), scaleX, scaleY) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderScale failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Sets the device-independent logical resolution and presentation mode.
-	pub fun SetLogicalPresentation(
-		self,
-		width: I32,
-		height: I32,
-		mode: SDL_RendererLogicalPresentation,
-	) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_SetRenderLogicalPresentation(.Some(ptr), width, height, mode) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderLogicalPresentation failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Configures vertical synchronization (`0` disabled, `1` synced, `-1` adaptive).
-	pub fun SetVSync(self, vsync: I32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if !self.state.api.SDL_SetRenderVSync(.Some(ptr), vsync) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderVSync failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Sets the current rendering target texture, or resets to the window when `.None`.
-	pub fun SetTarget(self, texture: ?Texture) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		let tptr: ?*SDL_Texture = match texture {
-			.Some(tex) => tex.RawPtr()
-			.None => .None
-		}
-		if !self.state.api.SDL_SetRenderTarget(.Some(ptr), tptr) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderTarget failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Creates a texture for this renderer.
-	pub fun CreateTexture(
-		self,
-		format: SDL_PixelFormat,
-		access: SDL_TextureAccess,
-		width: I32,
-		height: I32,
-	) -> Texture ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		if width <= 0 || height <= 0 {
-			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "texture dimensions must be positive"))
-		}
-		match self.state.api.SDL_CreateTexture(.Some(ptr), format, access, width, height) {
-			.Some(t) => .Ok(NewTextureFromRaw(self.state.api, t))
-			.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateTexture failed"))
-		}
-	}
-
-	/// Creates a texture populated from an existing software `Surface`.
-	pub fun CreateTextureFromSurface(self, surface: Surface) -> Texture ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
-		}
-		let sptr = match surface.RawPtr() {
-			.Some(s) => s
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "surface has been destroyed"))
-		}
-		match self.state.api.SDL_CreateTextureFromSurface(.Some(ptr), .Some(sptr)) {
-			.Some(t) => .Ok(NewTextureFromRaw(self.state.api, t))
-			.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateTextureFromSurface failed"))
-		}
-	}
-}
-
-fun IntZeroFRect() -> SDL_FRect {
-	SDL_FRect{
-		x: 0.0
-		y: 0.0
-		w: 0.0
-		h: 0.0
-	}
-}
-
-def Texture {
-	/// Wraps a raw `SDL_Texture` pointer for `defer`-managed destruction.
-	pub fun FromRaw(api: ^Api, ptr: *SDL_Texture) -> Texture {
-		Texture{ state: box TextureState{ api: api; ptr: .Some(ptr) } }
-	}
-
-	/// Destroys the underlying `SDL_Texture` (idempotent; safe to call from `defer`).
-	pub fun Destroy(self) {
-		if let .Some(p) = self.state.ptr {
-			self.state.api.SDL_DestroyTexture(.Some(p))
-			self.state.ptr = .None
-		}
-	}
-
-	/// Alias for `Destroy()`.
-	pub fun Close(self) {
-		self.Destroy()
-	}
-
-	/// Returns `true` if the texture handle has not been destroyed.
-	pub fun IsValid(self) -> Bool {
-		match self.state.ptr {
-			.Some(_) => true
-			.None => false
-		}
-	}
-
-	/// Returns the raw `SDL_Texture` pointer, or `.None` if destroyed.
-	pub fun RawPtr(self) -> ?*SDL_Texture {
-		self.state.ptr
-	}
-
-	/// Queries the texture dimensions in pixels.
-	pub fun GetSize(self) -> TextureSize ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
-		}
-		var w: F32 = 0.0
-		var h: F32 = 0.0
-		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
-		if !self.state.api.SDL_GetTextureSize(.Some(ptr), .Some(unsafe &w), .Some(unsafe &h)) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_GetTextureSize failed"))
-		}
-		.Ok(TextureSize{ width: w; height: h })
-	}
-
-	/// Sets the blend mode used when rendering this texture.
-	pub fun SetBlendMode(self, blendMode: SDL_BlendMode) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
-		}
-		if !self.state.api.SDL_SetTextureBlendMode(.Some(ptr), blendMode) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetTextureBlendMode failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Sets the alpha modulation multiplier (`0..=255`).
-	pub fun SetAlphaMod(self, alpha: U8) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
-		}
-		if !self.state.api.SDL_SetTextureAlphaMod(.Some(ptr), alpha) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetTextureAlphaMod failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Sets the RGB color modulation multipliers (`0..=255`).
-	pub fun SetColorMod(self, r: U8, g: U8, b: U8) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
-		}
-		if !self.state.api.SDL_SetTextureColorMod(.Some(ptr), r, g, b) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_SetTextureColorMod failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Uploads raw pixel data to the texture (or a sub-rectangle).
-	pub fun Update(self, rect: ?SDL_Rect, pixels: List[U8], pitch: I32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
-		}
-		var r = IntRect(0, 0, 0, 0)
-		let rp: ?*SDL_Rect = match rect {
-			.Some(v) => {
-				r = v
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &r)
-			}
-			.None => .None
-		}
-		var ok = false
-		fixed (pixels) {
-			// SAFETY: pixels buffer is pinned by fixed block for the duration of this synchronous FFI call.
-			let p: ?*ffi.CVoid = .Some((unsafe pixels.AsPtr()) as *ffi.CVoid)
-			ok = self.state.api.SDL_UpdateTexture(.Some(ptr), rp, p, pitch)
-		}
-		if !ok {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_UpdateTexture failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Locks a streaming texture region for direct pixel writes. Pair with `Unlock()`.
-	pub fun Lock(self, rect: ?SDL_Rect) -> LockedTexture ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
-		}
-		var r = IntRect(0, 0, 0, 0)
-		let rp: ?*SDL_Rect = match rect {
-			.Some(v) => {
-				r = v
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &r)
-			}
-			.None => .None
-		}
-		var outPixels: ?*ffi.CVoid = .None
-		var pitch: I32 = 0
-		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
-		let ok = self.state.api.SDL_LockTexture(.Some(ptr), rp, .Some(unsafe &outPixels), .Some(unsafe &pitch))
-		if !ok {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_LockTexture failed"))
-		}
-		match outPixels {
-			.Some(p) => .Ok(LockedTexture{ pixels: p; pitch: pitch })
-			.None => .Err(SdlError.New(ERR_SDL_CALL_FAILED, "SDL_LockTexture returned null pixel buffer"))
-		}
-	}
-
-	/// Unlocks a previously locked streaming texture.
-	pub fun Unlock(self) {
-		if let .Some(p) = self.state.ptr {
-			self.state.api.SDL_UnlockTexture(.Some(p))
-		}
-	}
-}
-
-def Surface {
-	/// Destroys the underlying `SDL_Surface` (idempotent; safe from `defer`).
-	pub fun Destroy(self) {
-		if let .Some(p) = self.state.ptr {
-			self.state.api.SDL_DestroySurface(.Some(p))
-			self.state.ptr = .None
-		}
-	}
-
-	/// Alias for `Destroy()`.
-	pub fun Close(self) {
-		self.Destroy()
-	}
-
-	/// Returns `true` if the surface handle has not been destroyed.
-	pub fun IsValid(self) -> Bool {
-		match self.state.ptr {
-			.Some(_) => true
-			.None => false
-		}
-	}
-
-	/// Returns the raw `SDL_Surface` pointer, or `.None` if destroyed.
-	pub fun RawPtr(self) -> ?*SDL_Surface {
-		self.state.ptr
-	}
-
-	/// Fills `rect` (or the whole surface when `.None`) with a packed pixel color.
-	pub fun FillRect(self, rect: ?SDL_Rect, color: U32) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "surface has been destroyed"))
-		}
-		let ok = match rect {
-			.Some(v) => {
-				var r = v
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				self.state.api.SDL_FillSurfaceRect(.Some(ptr), .Some(unsafe &r), color)
-			}
-			.None => self.state.api.SDL_FillSurfaceRect(.Some(ptr), .None, color)
-		}
-		if !ok {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_FillSurfaceRect failed"))
-		}
-		.Ok(.())
-	}
-
-	/// Copies pixels from this surface into `dst`.
-	pub fun BlitTo(self, srcRect: ?SDL_Rect, dst: Surface, dstRect: ?SDL_Rect) -> Unit ! SdlError {
-		let ptr = match self.state.ptr {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "source surface has been destroyed"))
-		}
-		let dptr = match dst.RawPtr() {
-			.Some(d) => d
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "destination surface has been destroyed"))
-		}
-		var s = IntRect(0, 0, 0, 0)
-		var d = IntRect(0, 0, 0, 0)
-		let sp: ?*SDL_Rect = match srcRect {
-			.Some(v) => {
-				s = v
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &s)
-			}
-			.None => .None
-		}
-		let dp: ?*SDL_Rect = match dstRect {
-			.Some(v) => {
-				d = v
-				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
-				.Some(unsafe &d)
-			}
-			.None => .None
-		}
-		if !self.state.api.SDL_BlitSurface(.Some(ptr), sp, .Some(dptr), dp) {
-			return .Err(SdlError.FromApi(self.state.api, "SDL_BlitSurface failed"))
-		}
-		.Ok(.())
-	}
-}
-
-def MetalView {
-	/// Destroys the underlying `SDL_MetalView` (idempotent; safe from `defer`).
-	pub fun Destroy(self) {
-		if let .Some(v) = self.state.view {
-			self.state.api.SDL_Metal_DestroyView(.Some(v))
-			self.state.view = .None
-		}
-	}
-
-	/// Alias for `Destroy()`.
-	pub fun Close(self) {
-		self.Destroy()
-	}
-
-	/// Returns `true` if the Metal view handle has not been destroyed.
-	pub fun IsValid(self) -> Bool {
-		match self.state.view {
-			.Some(_) => true
-			.None => false
-		}
-	}
-
-	/// Returns the raw `SDL_MetalView` pointer, or `.None` if destroyed.
-	pub fun RawPtr(self) -> SDL_MetalView {
-		self.state.view
-	}
-
-	/// Returns the underlying `CAMetalLayer` pointer associated with this view.
-	pub fun Layer(self) -> ?*ffi.CVoid ! SdlError {
-		let v = match self.state.view {
-			.Some(p) => p
-			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "metal view has been destroyed"))
-		}
-		.Ok(self.state.api.SDL_Metal_GetLayer(.Some(v)))
 	}
 }

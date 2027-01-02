@@ -1,0 +1,243 @@
+//! Raw `SDL_*` method dispatchers on `Api` for audio, timers, message boxes, Vulkan, and Metal.
+
+import core.ffi
+
+def Api {
+	// --- Audio devices & streams ---
+
+	pub fun SDL_OpenAudioDeviceStream(
+		self,
+		devid: SDL_AudioDeviceID,
+		spec: ?*SDL_AudioSpec,
+		callback: ?*ffi.CVoid,
+		userdata: ?*ffi.CVoid,
+	) -> ?*SDL_AudioStream {
+		let f = self.audio.sdlOpenAudioDeviceStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid, spec, callback, userdata)
+	}
+
+	pub fun SDL_OpenAudioDevice(self, devid: SDL_AudioDeviceID, spec: ?*SDL_AudioSpec) -> SDL_AudioDeviceID {
+		let f = self.audio.sdlOpenAudioDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid, spec)
+	}
+
+	pub fun SDL_CloseAudioDevice(self, devid: SDL_AudioDeviceID) {
+		let f = self.audio.sdlCloseAudioDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid)
+	}
+
+	pub fun SDL_CreateAudioStream(self, srcSpec: ?*SDL_AudioSpec, dstSpec: ?*SDL_AudioSpec) -> ?*SDL_AudioStream {
+		let f = self.audio.sdlCreateAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(srcSpec, dstSpec)
+	}
+
+	pub fun SDL_DestroyAudioStream(self, stream: ?*SDL_AudioStream) {
+		let f = self.audio.sdlDestroyAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_PutAudioStreamData(self, stream: ?*SDL_AudioStream, buf: ?*ffi.CVoid, len: I32) -> Bool {
+		let f = self.audio.sdlPutAudioStreamData
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream, buf, len)
+	}
+
+	pub fun SDL_GetAudioStreamData(self, stream: ?*SDL_AudioStream, buf: ?*ffi.CVoid, len: I32) -> I32 {
+		let f = self.audio.sdlGetAudioStreamData
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream, buf, len)
+	}
+
+	pub fun SDL_GetAudioStreamQueued(self, stream: ?*SDL_AudioStream) -> I32 {
+		let f = self.audio.sdlGetAudioStreamQueued
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_GetAudioStreamAvailable(self, stream: ?*SDL_AudioStream) -> I32 {
+		let f = self.audio.sdlGetAudioStreamAvailable
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_ClearAudioStream(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlClearAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_FlushAudioStream(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlFlushAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_BindAudioStream(self, devid: SDL_AudioDeviceID, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlBindAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid, stream)
+	}
+
+	pub fun SDL_UnbindAudioStream(self, stream: ?*SDL_AudioStream) {
+		let f = self.audio.sdlUnbindAudioStream
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_ResumeAudioStreamDevice(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlResumeAudioStreamDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_PauseAudioStreamDevice(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlPauseAudioStreamDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_AudioStreamDevicePaused(self, stream: ?*SDL_AudioStream) -> Bool {
+		let f = self.audio.sdlAudioStreamDevicePaused
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_SetAudioStreamGain(self, stream: ?*SDL_AudioStream, gain: F32) -> Bool {
+		let f = self.audio.sdlSetAudioStreamGain
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream, gain)
+	}
+
+	pub fun SDL_GetAudioStreamGain(self, stream: ?*SDL_AudioStream) -> F32 {
+		let f = self.audio.sdlGetAudioStreamGain
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(stream)
+	}
+
+	pub fun SDL_ResumeAudioDevice(self, devid: SDL_AudioDeviceID) -> Bool {
+		let f = self.audio.sdlResumeAudioDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid)
+	}
+
+	pub fun SDL_PauseAudioDevice(self, devid: SDL_AudioDeviceID) -> Bool {
+		let f = self.audio.sdlPauseAudioDevice
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(devid)
+	}
+
+	// --- Timers / PerfCounter / MessageBox / Vulkan / Metal ---
+
+	pub fun SDL_GetTicks(self) -> U64 {
+		let f = self.platform.sdlGetTicks
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetTicksNS(self) -> U64 {
+		let f = self.platform.sdlGetTicksNS
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetPerformanceCounter(self) -> U64 {
+		let f = self.platform.sdlGetPerformanceCounter
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetPerformanceFrequency(self) -> U64 {
+		let f = self.platform.sdlGetPerformanceFrequency
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_Delay(self, ms: U32) {
+		let f = self.platform.sdlDelay
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(ms)
+	}
+
+	pub fun SDL_DelayNS(self, ns: U64) {
+		let f = self.platform.sdlDelayNS
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(ns)
+	}
+
+	pub fun SDL_ShowSimpleMessageBox(
+		self,
+		flags: SDL_MessageBoxFlags,
+		title: ?*U8,
+		message: ?*U8,
+		window: ?*SDL_Window,
+	) -> Bool {
+		let f = self.platform.sdlShowSimpleMessageBox
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(flags, title, message, window)
+	}
+
+	pub fun SDL_Vulkan_LoadLibrary(self, path: ?*U8) -> Bool {
+		let f = self.platform.sdlVulkanLoadLibrary
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(path)
+	}
+
+	pub fun SDL_Vulkan_UnloadLibrary(self) {
+		let f = self.platform.sdlVulkanUnloadLibrary
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_Vulkan_GetVkGetInstanceProcAddr(self) -> ?*ffi.CVoid {
+		let f = self.platform.sdlVulkanGetVkGetInstanceProcAddr
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_Vulkan_GetInstanceExtensions(self, count: ?*U32) -> ?*?*U8 {
+		let f = self.platform.sdlVulkanGetInstanceExtensions
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(count)
+	}
+
+	pub fun SDL_Vulkan_CreateSurface(
+		self,
+		window: ?*SDL_Window,
+		instance: VkInstance,
+		allocator: ?*ffi.CVoid,
+		surface: ?*U64,
+	) -> Bool {
+		let f = self.platform.sdlVulkanCreateSurface
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, instance, allocator, surface)
+	}
+
+	pub fun SDL_Vulkan_DestroySurface(self, instance: VkInstance, surface: VkSurfaceKHR, allocator: ?*ffi.CVoid) {
+		let f = self.platform.sdlVulkanDestroySurface
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(instance, surface, allocator)
+	}
+
+	pub fun SDL_Metal_CreateView(self, window: ?*SDL_Window) -> SDL_MetalView {
+		let f = self.platform.sdlMetalCreateView
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_Metal_DestroyView(self, view: SDL_MetalView) {
+		let f = self.platform.sdlMetalDestroyView
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(view)
+	}
+
+	pub fun SDL_Metal_GetLayer(self, view: SDL_MetalView) -> ?*ffi.CVoid {
+		let f = self.platform.sdlMetalGetLayer
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(view)
+	}
+}

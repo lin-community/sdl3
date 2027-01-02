@@ -1,0 +1,382 @@
+//! SDL3 C ABI constants, opaque handle typedefs, primitive aliases, and `@ReprC` structs.
+
+import core.ffi
+
+// --- Subsystem init flags ---
+pub const SDL_INIT_AUDIO: I32 = 16
+pub const SDL_INIT_VIDEO: I32 = 32
+pub const SDL_INIT_JOYSTICK: I32 = 512
+pub const SDL_INIT_HAPTIC: I32 = 4096
+pub const SDL_INIT_GAMEPAD: I32 = 8192
+pub const SDL_INIT_EVENTS: I32 = 16384
+pub const SDL_INIT_SENSOR: I32 = 32768
+pub const SDL_INIT_CAMERA: I32 = 65536
+
+// --- Hint priorities ---
+pub const SDL_HINT_DEFAULT: SDL_HintPriority = 0
+pub const SDL_HINT_NORMAL: SDL_HintPriority = 1
+pub const SDL_HINT_OVERRIDE: SDL_HintPriority = 2
+
+// --- Window flags ---
+pub const SDL_WINDOW_FULLSCREEN: U64 = 1
+pub const SDL_WINDOW_OPENGL: U64 = 2
+pub const SDL_WINDOW_OCCLUDED: U64 = 4
+pub const SDL_WINDOW_HIDDEN: U64 = 8
+pub const SDL_WINDOW_BORDERLESS: U64 = 16
+pub const SDL_WINDOW_RESIZABLE: U64 = 32
+pub const SDL_WINDOW_MINIMIZED: U64 = 64
+pub const SDL_WINDOW_MAXIMIZED: U64 = 128
+pub const SDL_WINDOW_MOUSE_GRABBED: U64 = 256
+pub const SDL_WINDOW_INPUT_FOCUS: U64 = 512
+pub const SDL_WINDOW_MOUSE_FOCUS: U64 = 1024
+pub const SDL_WINDOW_EXTERNAL: U64 = 2048
+pub const SDL_WINDOW_MODAL: U64 = 4096
+pub const SDL_WINDOW_HIGH_PIXEL_DENSITY: U64 = 8192
+pub const SDL_WINDOW_ALWAYS_ON_TOP: U64 = 65536
+pub const SDL_WINDOW_VULKAN: U64 = 268435456
+pub const SDL_WINDOW_METAL: U64 = 536870912
+pub const SDL_WINDOW_TRANSPARENT: U64 = 1073741824
+
+// --- Audio defaults ---
+pub const SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK: I64 = 4294967295
+pub const SDL_AUDIO_DEVICE_DEFAULT_RECORDING: I64 = 4294967294
+
+// --- Event types ---
+pub alias SDL_EventType = I32
+pub const SDL_EVENT_FIRST: I32 = 0
+pub const SDL_EVENT_QUIT: I32 = 256
+pub const SDL_EVENT_TERMINATING: I32 = 257
+pub const SDL_EVENT_LOW_MEMORY: I32 = 258
+pub const SDL_EVENT_WINDOW_SHOWN: I32 = 514
+pub const SDL_EVENT_WINDOW_HIDDEN: I32 = 515
+pub const SDL_EVENT_WINDOW_EXPOSED: I32 = 516
+pub const SDL_EVENT_WINDOW_MOVED: I32 = 517
+pub const SDL_EVENT_WINDOW_RESIZED: I32 = 518
+pub const SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: I32 = 519
+pub const SDL_EVENT_WINDOW_MINIMIZED: I32 = 521
+pub const SDL_EVENT_WINDOW_MAXIMIZED: I32 = 522
+pub const SDL_EVENT_WINDOW_RESTORED: I32 = 523
+pub const SDL_EVENT_WINDOW_MOUSE_ENTER: I32 = 524
+pub const SDL_EVENT_WINDOW_MOUSE_LEAVE: I32 = 525
+pub const SDL_EVENT_WINDOW_FOCUS_GAINED: I32 = 526
+pub const SDL_EVENT_WINDOW_FOCUS_LOST: I32 = 527
+pub const SDL_EVENT_WINDOW_CLOSE_REQUESTED: I32 = 528
+pub const SDL_EVENT_KEY_DOWN: I32 = 768
+pub const SDL_EVENT_KEY_UP: I32 = 769
+pub const SDL_EVENT_TEXT_EDITING: I32 = 770
+pub const SDL_EVENT_TEXT_INPUT: I32 = 771
+pub const SDL_EVENT_MOUSE_MOTION: I32 = 1024
+pub const SDL_EVENT_MOUSE_BUTTON_DOWN: I32 = 1025
+pub const SDL_EVENT_MOUSE_BUTTON_UP: I32 = 1026
+pub const SDL_EVENT_MOUSE_WHEEL: I32 = 1027
+pub const SDL_EVENT_JOYSTICK_AXIS_MOTION: I32 = 1536
+pub const SDL_EVENT_GAMEPAD_AXIS_MOTION: I32 = 1616
+pub const SDL_EVENT_GAMEPAD_BUTTON_DOWN: I32 = 1617
+pub const SDL_EVENT_GAMEPAD_BUTTON_UP: I32 = 1618
+pub const SDL_EVENT_GAMEPAD_ADDED: I32 = 1619
+pub const SDL_EVENT_GAMEPAD_REMOVED: I32 = 1620
+pub const SDL_EVENT_CLIPBOARD_UPDATE: I32 = 2304
+pub const SDL_EVENT_DROP_FILE: I32 = 4096
+pub const SDL_EVENT_DROP_TEXT: I32 = 4097
+pub const SDL_EVENT_DROP_BEGIN: I32 = 4098
+pub const SDL_EVENT_DROP_COMPLETE: I32 = 4099
+pub const SDL_EVENT_DROP_POSITION: I32 = 4100
+pub const SDL_EVENT_USER: I32 = 32768
+pub const SDL_EVENT_LAST: I32 = 65535
+
+// --- Audio formats ---
+pub alias SDL_AudioFormat = I32
+pub const SDL_AUDIO_UNKNOWN: I32 = 0
+pub const SDL_AUDIO_U8: I32 = 8
+pub const SDL_AUDIO_S8: I32 = 32776
+pub const SDL_AUDIO_S16LE: I32 = 32784
+pub const SDL_AUDIO_S16BE: I32 = 36880
+pub const SDL_AUDIO_S32LE: I32 = 32800
+pub const SDL_AUDIO_S32BE: I32 = 36896
+pub const SDL_AUDIO_F32LE: I32 = 33056
+pub const SDL_AUDIO_F32BE: I32 = 37152
+
+// --- Blend modes ---
+pub alias SDL_BlendMode = U32
+pub const SDL_BLENDMODE_NONE: SDL_BlendMode = 0x00000000
+pub const SDL_BLENDMODE_BLEND: SDL_BlendMode = 0x00000001
+pub const SDL_BLENDMODE_ADD: SDL_BlendMode = 0x00000002
+pub const SDL_BLENDMODE_MOD: SDL_BlendMode = 0x00000004
+pub const SDL_BLENDMODE_MUL: SDL_BlendMode = 0x00000008
+pub const SDL_BLENDMODE_BLEND_PREMULTIPLIED: SDL_BlendMode = 0x00000010
+pub const SDL_BLENDMODE_ADD_PREMULTIPLIED: SDL_BlendMode = 0x00000020
+pub const SDL_BLENDMODE_INVALID: SDL_BlendMode = 0x7FFFFFFF
+
+// --- Pixel formats ---
+pub alias SDL_PixelFormat = U32
+pub const SDL_PIXELFORMAT_UNKNOWN: SDL_PixelFormat = 0
+pub const SDL_PIXELFORMAT_ARGB8888: SDL_PixelFormat = 0x16362004
+pub const SDL_PIXELFORMAT_RGBA8888: SDL_PixelFormat = 0x16462004
+pub const SDL_PIXELFORMAT_ABGR8888: SDL_PixelFormat = 0x16762004
+pub const SDL_PIXELFORMAT_BGRA8888: SDL_PixelFormat = 0x16862004
+
+// --- Texture access ---
+pub alias SDL_TextureAccess = I32
+pub const SDL_TEXTUREACCESS_STATIC: SDL_TextureAccess = 0
+pub const SDL_TEXTUREACCESS_STREAMING: SDL_TextureAccess = 1
+pub const SDL_TEXTUREACCESS_TARGET: SDL_TextureAccess = 2
+
+// --- Flip mode ---
+pub alias SDL_FlipMode = I32
+pub const SDL_FLIP_NONE: SDL_FlipMode = 0
+pub const SDL_FLIP_HORIZONTAL: SDL_FlipMode = 1
+pub const SDL_FLIP_VERTICAL: SDL_FlipMode = 2
+
+// --- Renderer logical presentation ---
+pub alias SDL_RendererLogicalPresentation = I32
+pub const SDL_LOGICAL_PRESENTATION_DISABLED: SDL_RendererLogicalPresentation = 0
+pub const SDL_LOGICAL_PRESENTATION_STRETCH: SDL_RendererLogicalPresentation = 1
+pub const SDL_LOGICAL_PRESENTATION_LETTERBOX: SDL_RendererLogicalPresentation = 2
+pub const SDL_LOGICAL_PRESENTATION_OVERSCAN: SDL_RendererLogicalPresentation = 3
+pub const SDL_LOGICAL_PRESENTATION_INTEGER_SCALE: SDL_RendererLogicalPresentation = 4
+
+// --- Message box flags ---
+pub alias SDL_MessageBoxFlags = U32
+pub const SDL_MESSAGEBOX_ERROR: SDL_MessageBoxFlags = 0x00000010
+pub const SDL_MESSAGEBOX_WARNING: SDL_MessageBoxFlags = 0x00000020
+pub const SDL_MESSAGEBOX_INFORMATION: SDL_MessageBoxFlags = 0x00000040
+
+// --- Opaque C handles ---
+pub alias SDL_Window = ffi.CVoid
+pub alias SDL_Renderer = ffi.CVoid
+pub alias SDL_Texture = ffi.CVoid
+pub alias SDL_Surface = ffi.CVoid
+pub alias SDL_AudioStream = ffi.CVoid
+pub alias SDL_Gamepad = ffi.CVoid
+
+// --- Primitive SDL3 typedefs ---
+pub alias Sint8 = I8
+pub alias Uint8 = U8
+pub alias Sint16 = I16
+pub alias Uint16 = U16
+pub alias Sint32 = I32
+pub alias Uint32 = U32
+pub alias Sint64 = I64
+pub alias Uint64 = U64
+pub alias SDL_InitFlags = U32
+pub alias SDL_PropertiesID = U32
+pub alias SDL_HintPriority = I32
+pub alias SDL_DisplayID = U32
+pub alias SDL_WindowID = U32
+pub alias SDL_WindowFlags = U64
+pub alias SDL_KeyboardID = U32
+pub alias SDL_MouseID = U32
+pub alias SDL_JoystickID = U32
+pub alias SDL_MouseButtonFlags = U32
+pub alias SDL_Keycode = U32
+pub alias SDL_Keymod = U16
+pub alias SDL_Scancode = I32
+pub alias SDL_MouseWheelDirection = I32
+pub alias SDL_AudioDeviceID = U32
+pub alias SDL_GamepadButton = I32
+pub alias SDL_GamepadAxis = I32
+pub alias SDL_MetalView = ?*ffi.CVoid
+pub alias VkInstance = ?*ffi.CVoid
+pub alias VkSurfaceKHR = U64
+
+// --- C ABI event structs ---
+
+@ReprC
+pub struct SDL_CommonEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+}
+
+@ReprC
+pub struct SDL_WindowEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub windowID: SDL_WindowID
+	pub data1: I32
+	pub data2: I32
+}
+
+@ReprC
+pub struct SDL_KeyboardEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub windowID: SDL_WindowID
+	pub which: SDL_KeyboardID
+	pub scancode: SDL_Scancode
+	pub key: SDL_Keycode
+	pub mod: SDL_Keymod
+	pub raw: U16
+	pub down: Bool
+	pub repeat: Bool
+}
+
+@ReprC
+pub struct SDL_TextEditingEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub windowID: SDL_WindowID
+	pub text: ?*U8
+	pub start: I32
+	pub length: I32
+}
+
+@ReprC
+pub struct SDL_TextInputEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub windowID: SDL_WindowID
+	pub text: ?*U8
+}
+
+@ReprC
+pub struct SDL_MouseMotionEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub windowID: SDL_WindowID
+	pub which: SDL_MouseID
+	pub state: SDL_MouseButtonFlags
+	pub x: F32
+	pub y: F32
+	pub xrel: F32
+	pub yrel: F32
+}
+
+@ReprC
+pub struct SDL_MouseButtonEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub windowID: SDL_WindowID
+	pub which: SDL_MouseID
+	pub button: U8
+	pub down: Bool
+	pub clicks: U8
+	pub padding: U8
+	pub x: F32
+	pub y: F32
+}
+
+@ReprC
+pub struct SDL_MouseWheelEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub windowID: SDL_WindowID
+	pub which: SDL_MouseID
+	pub x: F32
+	pub y: F32
+	pub direction: SDL_MouseWheelDirection
+	pub mouse_x: F32
+	pub mouse_y: F32
+	pub integer_x: I32
+	pub integer_y: I32
+}
+
+@ReprC
+pub struct SDL_GamepadAxisEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub which: SDL_JoystickID
+	pub axis: U8
+	pub padding1: U8
+	pub padding2: U8
+	pub padding3: U8
+	pub value: I16
+	pub padding4: U16
+}
+
+@ReprC
+pub struct SDL_GamepadButtonEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub which: SDL_JoystickID
+	pub button: U8
+	pub down: Bool
+	pub padding1: U8
+	pub padding2: U8
+}
+
+@ReprC
+pub struct SDL_DropEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+	pub windowID: SDL_WindowID
+	pub x: F32
+	pub y: F32
+	pub source: ?*U8
+	pub data: ?*U8
+}
+
+@ReprC
+pub struct SDL_QuitEvent {
+	pub type_: U32
+	pub reserved: U32
+	pub timestamp: U64
+}
+
+@ReprC
+@Union
+pub struct SDL_Event {
+	pub type_: U32
+	pub common: SDL_CommonEvent
+	pub window: SDL_WindowEvent
+	pub key: SDL_KeyboardEvent
+	pub edit: SDL_TextEditingEvent
+	pub text: SDL_TextInputEvent
+	pub motion: SDL_MouseMotionEvent
+	pub button: SDL_MouseButtonEvent
+	pub wheel: SDL_MouseWheelEvent
+	pub gaxis: SDL_GamepadAxisEvent
+	pub gbutton: SDL_GamepadButtonEvent
+	pub drop: SDL_DropEvent
+	pub quit: SDL_QuitEvent
+	pub padding: Array[U8, 128]
+}
+
+// --- C ABI geometry, color, and audio structs ---
+
+@ReprC
+pub struct SDL_Rect {
+	pub x: I32
+	pub y: I32
+	pub w: I32
+	pub h: I32
+}
+
+@ReprC
+pub struct SDL_FRect {
+	pub x: F32
+	pub y: F32
+	pub w: F32
+	pub h: F32
+}
+
+@ReprC
+pub struct SDL_FPoint {
+	pub x: F32
+	pub y: F32
+}
+
+@ReprC
+pub struct SDL_Color {
+	pub r: U8
+	pub g: U8
+	pub b: U8
+	pub a: U8
+}
+
+@ReprC
+pub struct SDL_AudioSpec {
+	pub format: SDL_AudioFormat
+	pub channels: I32
+	pub freq: I32
+}

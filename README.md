@@ -6,14 +6,14 @@ SDL3 core C API dynamic FFI bindings and idiomatic [Lin](https://github.com/linl
 
 ## Requirements
 
-- **Lin**: `>= 0.22.0`
-- **Dependency**: `"lin-community/dynload" = ">=0.1.5"`
+- **Lin**: `>= 0.22.0` (verified on Lin `0.22.0`)
+- **Dependency**: `"lin-community/dynload" = ">=0.1.7"`
 
 ## Installation
 
 ```toml
 [dependencies]
-"lin-community/sdl3" = "0.1.3"
+"lin-community/sdl3" = "0.1.6"
 ```
 
 Raw bindings (`src/raw.lin`) are generated directly from `headers/sdl3.h` using `bindgen --mode dynamic` (`core.ffi` C ABI types + `std.ffi` C-string helpers + `LoadLibraryA`/`dlopen`, zero link-time C toolchain dependency).
@@ -100,19 +100,22 @@ All unit tests are headless-safe (no display or GPU required):
 
 ```bash
 lin fmt --check .
-lin check --deny-warnings .
+lin check --deny-warnings --include-tests .
 lin test --no-cache -v .
+lin test --no-cache --opt speed .
+lin test --no-cache --race .
+lin test --no-cache --ubsan .
 ```
 
 ## Benchmarks
 
-Recorded reference medians (`aarch64-macos`):
+Recorded medians on `sdl3` `0.1.6` / Lin `0.22.0` (`aarch64-macos`, `lin bench --opt speed --time 100ms --samples 3`):
 
-| Benchmark | Median |
-| :--- | :---: |
-| `BenchCandidateLibraryPaths` | `773.5 ns` |
-| `BenchEncodeDecodeVersion` | `10.6 ns` |
-| `BenchColorAndRect` | `8.4 ns` |
+| Benchmark | Median | B/op | allocs/op |
+| :--- | :---: | :---: | :---: |
+| `BenchCandidateLibraryPaths` | `713.3 ns` | `225 B` | `4` |
+| `BenchEncodeDecodeVersion` | `9.8 ns` | `0 B` | `0` |
+| `BenchColorAndRect` | `9.3 ns` | `0 B` | `0` |
 
 ## License
 

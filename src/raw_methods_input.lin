@@ -1,0 +1,209 @@
+//! Raw `SDL_*` method dispatchers on `Api` for events, keyboard, IME, mouse, gamepad, and clipboard.
+
+def Api {
+	// --- Events / Keyboard / IME / Mouse / Gamepad / Clipboard ---
+
+	pub fun SDL_PollEvent(self, event: ?*SDL_Event) -> Bool {
+		let f = self.input.sdlPollEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(event)
+	}
+
+	pub fun SDL_WaitEvent(self, event: ?*SDL_Event) -> Bool {
+		let f = self.input.sdlWaitEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(event)
+	}
+
+	pub fun SDL_WaitEventTimeout(self, event: ?*SDL_Event, timeoutMS: I32) -> Bool {
+		let f = self.input.sdlWaitEventTimeout
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(event, timeoutMS)
+	}
+
+	pub fun SDL_PushEvent(self, event: ?*SDL_Event) -> Bool {
+		let f = self.input.sdlPushEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(event)
+	}
+
+	pub fun SDL_PumpEvents(self) {
+		let f = self.input.sdlPumpEvents
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_FlushEvent(self, eventType: U32) {
+		let f = self.input.sdlFlushEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(eventType)
+	}
+
+	pub fun SDL_HasEvent(self, eventType: U32) -> Bool {
+		let f = self.input.sdlHasEvent
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(eventType)
+	}
+
+	pub fun SDL_GetKeyboardState(self, numkeys: ?*I32) -> ?*Bool {
+		let f = self.input.sdlGetKeyboardState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(numkeys)
+	}
+
+	pub fun SDL_GetModState(self) -> SDL_Keymod {
+		let f = self.input.sdlGetModState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetKeyName(self, key: SDL_Keycode) -> ?*U8 {
+		let f = self.input.sdlGetKeyName
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(key)
+	}
+
+	pub fun SDL_GetScancodeName(self, scancode: SDL_Scancode) -> ?*U8 {
+		let f = self.input.sdlGetScancodeName
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(scancode)
+	}
+
+	pub fun SDL_StartTextInput(self, window: ?*SDL_Window) -> Bool {
+		let f = self.input.sdlStartTextInput
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_StopTextInput(self, window: ?*SDL_Window) -> Bool {
+		let f = self.input.sdlStopTextInput
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_TextInputActive(self, window: ?*SDL_Window) -> Bool {
+		let f = self.input.sdlTextInputActive
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_SetTextInputArea(self, window: ?*SDL_Window, rect: ?*SDL_Rect, cursor: I32) -> Bool {
+		let f = self.input.sdlSetTextInputArea
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, rect, cursor)
+	}
+
+	pub fun SDL_GetMouseState(self, x: ?*F32, y: ?*F32) -> SDL_MouseButtonFlags {
+		let f = self.input.sdlGetMouseState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(x, y)
+	}
+
+	pub fun SDL_GetRelativeMouseState(self, x: ?*F32, y: ?*F32) -> SDL_MouseButtonFlags {
+		let f = self.input.sdlGetRelativeMouseState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(x, y)
+	}
+
+	pub fun SDL_GetGlobalMouseState(self, x: ?*F32, y: ?*F32) -> SDL_MouseButtonFlags {
+		let f = self.input.sdlGetGlobalMouseState
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(x, y)
+	}
+
+	pub fun SDL_WarpMouseInWindow(self, window: ?*SDL_Window, x: F32, y: F32) {
+		let f = self.input.sdlWarpMouseInWindow
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, x, y)
+	}
+
+	pub fun SDL_ShowCursor(self) -> Bool {
+		let f = self.input.sdlShowCursor
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_HideCursor(self) -> Bool {
+		let f = self.input.sdlHideCursor
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_CursorVisible(self) -> Bool {
+		let f = self.input.sdlCursorVisible
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_SetWindowRelativeMouseMode(self, window: ?*SDL_Window, enabled: Bool) -> Bool {
+		let f = self.input.sdlSetWindowRelativeMouseMode
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window, enabled)
+	}
+
+	pub fun SDL_GetWindowRelativeMouseMode(self, window: ?*SDL_Window) -> Bool {
+		let f = self.input.sdlGetWindowRelativeMouseMode
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(window)
+	}
+
+	pub fun SDL_OpenGamepad(self, instanceID: SDL_JoystickID) -> ?*SDL_Gamepad {
+		let f = self.input.sdlOpenGamepad
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(instanceID)
+	}
+
+	pub fun SDL_CloseGamepad(self, gamepad: ?*SDL_Gamepad) {
+		let f = self.input.sdlCloseGamepad
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad)
+	}
+
+	pub fun SDL_GetGamepadName(self, gamepad: ?*SDL_Gamepad) -> ?*U8 {
+		let f = self.input.sdlGetGamepadName
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad)
+	}
+
+	pub fun SDL_GetGamepadButton(self, gamepad: ?*SDL_Gamepad, button: SDL_GamepadButton) -> Bool {
+		let f = self.input.sdlGetGamepadButton
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad, button)
+	}
+
+	pub fun SDL_GetGamepadAxis(self, gamepad: ?*SDL_Gamepad, axis: SDL_GamepadAxis) -> I16 {
+		let f = self.input.sdlGetGamepadAxis
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad, axis)
+	}
+
+	pub fun SDL_GamepadConnected(self, gamepad: ?*SDL_Gamepad) -> Bool {
+		let f = self.input.sdlGamepadConnected
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(gamepad)
+	}
+
+	pub fun SDL_GetGamepads(self, count: ?*I32) -> ?*SDL_JoystickID {
+		let f = self.input.sdlGetGamepads
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(count)
+	}
+
+	pub fun SDL_HasClipboardText(self) -> Bool {
+		let f = self.input.sdlHasClipboardText
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_GetClipboardText(self) -> ?*U8 {
+		let f = self.input.sdlGetClipboardText
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call()
+	}
+
+	pub fun SDL_SetClipboardText(self, text: ?*U8) -> Bool {
+		let f = self.input.sdlSetClipboardText
+		// SAFETY: C function pointer resolved from the loaded native library matching its C ABI.
+		unsafe f.Call(text)
+	}
+}

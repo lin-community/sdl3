@@ -1,0 +1,331 @@
+//! Idiomatic `Texture`, `Surface`, and `MetalView` wrappers for `defer`-based cleanup.
+
+import core.ffi
+
+struct TextureState {
+	api: ^Api
+	ptr: ?*SDL_Texture
+}
+
+struct SurfaceState {
+	api: ^Api
+	ptr: ?*SDL_Surface
+}
+
+struct MetalViewState {
+	api: ^Api
+	view: SDL_MetalView
+}
+
+/// Managed SDL3 texture handle.
+///
+/// Use with `defer tex.Destroy()` before destroying its parent `Renderer`.
+pub struct Texture {
+	state: ^TextureState
+}
+
+/// Managed SDL3 software surface handle.
+///
+/// Use with `defer surf.Destroy()` for deterministic cleanup.
+pub struct Surface {
+	state: ^SurfaceState
+}
+
+/// Managed SDL3 Metal view handle.
+///
+/// Use with `defer mv.Destroy()` before destroying its parent `Window`.
+pub struct MetalView {
+	state: ^MetalViewState
+}
+
+fun NewTextureFromRaw(api: ^Api, ptr: *SDL_Texture) -> Texture {
+	Texture{ state: box TextureState{ api: api; ptr: .Some(ptr) } }
+}
+
+fun NewSurfaceFromRaw(api: ^Api, ptr: *SDL_Surface) -> Surface {
+	Surface{ state: box SurfaceState{ api: api; ptr: .Some(ptr) } }
+}
+
+fun NewMetalViewFromRaw(api: ^Api, view: *ffi.CVoid) -> MetalView {
+	MetalView{ state: box MetalViewState{ api: api; view: .Some(view) } }
+}
+
+/// Allocates a new software surface with the given dimensions and pixel format.
+pub fun CreateSurface(width: I32, height: I32, format: SDL_PixelFormat) -> Surface ! SdlError {
+	let api = match LoadApi("") {
+		.Ok(a) => a
+		.Err(e) => return .Err(SdlError.FromLoadError(e))
+	}
+	if width <= 0 || height <= 0 {
+		return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "surface dimensions must be positive"))
+	}
+	match api.SDL_CreateSurface(width, height, format) {
+		.Some(s) => .Ok(NewSurfaceFromRaw(api, s))
+		.None => .Err(SdlError.FromApi(api, "SDL_CreateSurface failed"))
+	}
+}
+
+def Texture {
+	/// Wraps a raw `SDL_Texture` pointer for `defer`-managed destruction.
+	pub fun FromRaw(api: ^Api, ptr: *SDL_Texture) -> Texture {
+		Texture{ state: box TextureState{ api: api; ptr: .Some(ptr) } }
+	}
+
+	/// Destroys the underlying `SDL_Texture` (idempotent; safe to call from `defer`).
+	pub fun Destroy(self) {
+		if let .Some(p) = self.state.ptr {
+			self.state.api.SDL_DestroyTexture(.Some(p))
+			self.state.ptr = .None
+		}
+	}
+
+	/// Alias for `Destroy()`.
+	pub fun Close(self) {
+		self.Destroy()
+	}
+
+	/// Returns `true` if the texture handle has not been destroyed.
+	pub fun IsValid(self) -> Bool {
+		match self.state.ptr {
+			.Some(_) => true
+			.None => false
+		}
+	}
+
+	/// Returns the raw `SDL_Texture` pointer, or `.None` if destroyed.
+	pub fun RawPtr(self) -> ?*SDL_Texture {
+		self.state.ptr
+	}
+
+	/// Queries the texture dimensions in pixels.
+	pub fun GetSize(self) -> TextureSize ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
+		}
+		var w: F32 = 0.0
+		var h: F32 = 0.0
+		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_GetTextureSize(.Some(ptr), .Some(unsafe &w), .Some(unsafe &h)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetTextureSize failed"))
+		}
+		.Ok(TextureSize{ width: w; height: h })
+	}
+
+	/// Sets the blend mode used when rendering this texture.
+	pub fun SetBlendMode(self, blendMode: SDL_BlendMode) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
+		}
+		if !self.state.api.SDL_SetTextureBlendMode(.Some(ptr), blendMode) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetTextureBlendMode failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Sets the alpha modulation multiplier (`0..=255`).
+	pub fun SetAlphaMod(self, alpha: U8) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
+		}
+		if !self.state.api.SDL_SetTextureAlphaMod(.Some(ptr), alpha) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetTextureAlphaMod failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Sets the RGB color modulation multipliers (`0..=255`).
+	pub fun SetColorMod(self, r: U8, g: U8, b: U8) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
+		}
+		if !self.state.api.SDL_SetTextureColorMod(.Some(ptr), r, g, b) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetTextureColorMod failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Uploads raw pixel data to the texture (or a sub-rectangle).
+	pub fun Update(self, rect: ?SDL_Rect, pixels: List[U8], pitch: I32) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
+		}
+		var r = IntRect(0, 0, 0, 0)
+		let rp: ?*SDL_Rect = match rect {
+			.Some(v) => {
+				r = v
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &r)
+			}
+			.None => .None
+		}
+		var ok = false
+		fixed (pixels) {
+			// SAFETY: pixels buffer is pinned by fixed block for the duration of this synchronous FFI call.
+			let p: ?*ffi.CVoid = .Some((unsafe pixels.AsPtr()) as *ffi.CVoid)
+			ok = self.state.api.SDL_UpdateTexture(.Some(ptr), rp, p, pitch)
+		}
+		if !ok {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_UpdateTexture failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Locks a streaming texture region for direct pixel writes. Pair with `Unlock()`.
+	pub fun Lock(self, rect: ?SDL_Rect) -> LockedTexture ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
+		}
+		var r = IntRect(0, 0, 0, 0)
+		let rp: ?*SDL_Rect = match rect {
+			.Some(v) => {
+				r = v
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &r)
+			}
+			.None => .None
+		}
+		var outPixels: ?*ffi.CVoid = .None
+		var pitch: I32 = 0
+		// SAFETY: stack locals remain alive for the duration of this synchronous FFI call.
+		let ok = self.state.api.SDL_LockTexture(.Some(ptr), rp, .Some(unsafe &outPixels), .Some(unsafe &pitch))
+		if !ok {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_LockTexture failed"))
+		}
+		match outPixels {
+			.Some(p) => .Ok(LockedTexture{ pixels: p; pitch: pitch })
+			.None => .Err(SdlError.New(ERR_SDL_CALL_FAILED, "SDL_LockTexture returned null pixel buffer"))
+		}
+	}
+
+	/// Unlocks a previously locked streaming texture.
+	pub fun Unlock(self) {
+		if let .Some(p) = self.state.ptr {
+			self.state.api.SDL_UnlockTexture(.Some(p))
+		}
+	}
+}
+
+def Surface {
+	/// Destroys the underlying `SDL_Surface` (idempotent; safe from `defer`).
+	pub fun Destroy(self) {
+		if let .Some(p) = self.state.ptr {
+			self.state.api.SDL_DestroySurface(.Some(p))
+			self.state.ptr = .None
+		}
+	}
+
+	/// Alias for `Destroy()`.
+	pub fun Close(self) {
+		self.Destroy()
+	}
+
+	/// Returns `true` if the surface handle has not been destroyed.
+	pub fun IsValid(self) -> Bool {
+		match self.state.ptr {
+			.Some(_) => true
+			.None => false
+		}
+	}
+
+	/// Returns the raw `SDL_Surface` pointer, or `.None` if destroyed.
+	pub fun RawPtr(self) -> ?*SDL_Surface {
+		self.state.ptr
+	}
+
+	/// Fills `rect` (or the whole surface when `.None`) with a packed pixel color.
+	pub fun FillRect(self, rect: ?SDL_Rect, color: U32) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "surface has been destroyed"))
+		}
+		let ok = match rect {
+			.Some(v) => {
+				var r = v
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				self.state.api.SDL_FillSurfaceRect(.Some(ptr), .Some(unsafe &r), color)
+			}
+			.None => self.state.api.SDL_FillSurfaceRect(.Some(ptr), .None, color)
+		}
+		if !ok {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_FillSurfaceRect failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Copies pixels from this surface into `dst`.
+	pub fun BlitTo(self, srcRect: ?SDL_Rect, dst: Surface, dstRect: ?SDL_Rect) -> Unit ! SdlError {
+		let ptr = match self.state.ptr {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "source surface has been destroyed"))
+		}
+		let dptr = match dst.RawPtr() {
+			.Some(d) => d
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "destination surface has been destroyed"))
+		}
+		var s = IntRect(0, 0, 0, 0)
+		var d = IntRect(0, 0, 0, 0)
+		let sp: ?*SDL_Rect = match srcRect {
+			.Some(v) => {
+				s = v
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &s)
+			}
+			.None => .None
+		}
+		let dp: ?*SDL_Rect = match dstRect {
+			.Some(v) => {
+				d = v
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &d)
+			}
+			.None => .None
+		}
+		if !self.state.api.SDL_BlitSurface(.Some(ptr), sp, .Some(dptr), dp) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_BlitSurface failed"))
+		}
+		.Ok(.())
+	}
+}
+
+def MetalView {
+	/// Destroys the underlying `SDL_MetalView` (idempotent; safe from `defer`).
+	pub fun Destroy(self) {
+		if let .Some(v) = self.state.view {
+			self.state.api.SDL_Metal_DestroyView(.Some(v))
+			self.state.view = .None
+		}
+	}
+
+	/// Alias for `Destroy()`.
+	pub fun Close(self) {
+		self.Destroy()
+	}
+
+	/// Returns `true` if the Metal view handle has not been destroyed.
+	pub fun IsValid(self) -> Bool {
+		match self.state.view {
+			.Some(_) => true
+			.None => false
+		}
+	}
+
+	/// Returns the raw `SDL_MetalView` pointer, or `.None` if destroyed.
+	pub fun RawPtr(self) -> SDL_MetalView {
+		self.state.view
+	}
+
+	/// Returns the underlying `CAMetalLayer` pointer associated with this view.
+	pub fun Layer(self) -> ?*ffi.CVoid ! SdlError {
+		let v = match self.state.view {
+			.Some(p) => p
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "metal view has been destroyed"))
+		}
+		.Ok(self.state.api.SDL_Metal_GetLayer(.Some(v)))
+	}
+}

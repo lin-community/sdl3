@@ -1,0 +1,409 @@
+//! Idiomatic 2D `Renderer` wrapper for drawing primitives, textures, viewports, and targets.
+
+struct RendererState {
+	api: ^Api
+	ptr: ?*SDL_Renderer
+}
+
+/// Managed SDL3 2D renderer handle.
+///
+/// Use with `defer ren.Destroy()` before destroying its parent `Window`.
+pub struct Renderer {
+	state: ^RendererState
+}
+
+fun NewRendererFromRaw(api: ^Api, ptr: *SDL_Renderer) -> Renderer {
+	Renderer{ state: box RendererState{ api: api; ptr: .Some(ptr) } }
+}
+
+fun RequireRendererPtr(ren: Renderer) -> *SDL_Renderer ! SdlError {
+	match ren.state.ptr {
+		.Some(p) => .Ok(p)
+		.None => .Err(SdlError.New(ERR_INVALID_HANDLE, "renderer has been destroyed"))
+	}
+}
+
+fun IntZeroFRect() -> SDL_FRect {
+	SDL_FRect{
+		x: 0.0
+		y: 0.0
+		w: 0.0
+		h: 0.0
+	}
+}
+
+def Renderer {
+	/// Destroys the underlying `SDL_Renderer` (idempotent; safe to call from `defer`).
+	pub fun Destroy(self) {
+		if let .Some(p) = self.state.ptr {
+			self.state.api.SDL_DestroyRenderer(.Some(p))
+			self.state.ptr = .None
+		}
+	}
+
+	/// Alias for `Destroy()`.
+	pub fun Close(self) {
+		self.Destroy()
+	}
+
+	/// Returns `true` if the renderer handle has not been destroyed.
+	pub fun IsValid(self) -> Bool {
+		match self.state.ptr {
+			.Some(_) => true
+			.None => false
+		}
+	}
+
+	/// Returns the raw `SDL_Renderer` pointer, or `.None` if destroyed.
+	pub fun RawPtr(self) -> ?*SDL_Renderer {
+		self.state.ptr
+	}
+
+	/// Returns the active renderer backend name (e.g. `"metal"`, `"opengl"`, `"software"`).
+	pub fun GetName(self) -> String ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		.Ok(ReadCStringOr(self.state.api.SDL_GetRendererName(.Some(ptr)), ""))
+	}
+
+	/// Sets the active draw color using individual RGBA channels.
+	pub fun SetDrawColor(self, r: U8, g: U8, b: U8, a: U8) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_SetRenderDrawColor(.Some(ptr), r, g, b, a) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderDrawColor failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Gets the active draw color as an `SDL_Color`.
+	pub fun GetDrawColor(self) -> SDL_Color ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		var r: U8 = 0
+		var g: U8 = 0
+		var b: U8 = 0
+		var a: U8 = 0
+		// SAFETY: stack locals r and g remain alive for the duration of this synchronous FFI call.
+		let pr: ?*U8 = .Some(unsafe &r)
+		let pg: ?*U8 = .Some(unsafe &g)
+		// SAFETY: stack locals b and a remain alive for the duration of this synchronous FFI call.
+		let pb: ?*U8 = .Some(unsafe &b)
+		let pa: ?*U8 = .Some(unsafe &a)
+		if !self.state.api.SDL_GetRenderDrawColor(.Some(ptr), pr, pg, pb, pa) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetRenderDrawColor failed"))
+		}
+		.Ok(SDL_Color{
+			r: r
+			g: g
+			b: b
+			a: a
+		})
+	}
+
+	/// Sets the active draw color from an `SDL_Color`.
+	pub fun SetColor(self, color: SDL_Color) -> Unit ! SdlError {
+		self.SetDrawColor(color.r, color.g, color.b, color.a)
+	}
+
+	/// Sets the blend mode used for drawing operations.
+	pub fun SetDrawBlendMode(self, blendMode: SDL_BlendMode) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_SetRenderDrawBlendMode(.Some(ptr), blendMode) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderDrawBlendMode failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Gets the blend mode used for drawing operations.
+	pub fun GetDrawBlendMode(self) -> SDL_BlendMode ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		var mode: SDL_BlendMode = 0
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_GetRenderDrawBlendMode(.Some(ptr), .Some(unsafe &mode)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetRenderDrawBlendMode failed"))
+		}
+		.Ok(mode)
+	}
+
+	/// Clears the current rendering target with the active draw color.
+	pub fun Clear(self) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_RenderClear(.Some(ptr)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderClear failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Presents any rendering performed since the previous call.
+	pub fun Present(self) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_RenderPresent(.Some(ptr)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderPresent failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Draws a single point at `(x, y)`.
+	pub fun DrawPoint(self, x: F32, y: F32) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_RenderPoint(.Some(ptr), x, y) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderPoint failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Draws a line between `(x1, y1)` and `(x2, y2)`.
+	pub fun DrawLine(self, x1: F32, y1: F32, x2: F32, y2: F32) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_RenderLine(.Some(ptr), x1, y1, x2, y2) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderLine failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Draws the outline of `rect`.
+	pub fun DrawRect(self, rect: SDL_FRect) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		var r = rect
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_RenderRect(.Some(ptr), .Some(unsafe &r)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderRect failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Fills `rect` with the active draw color.
+	pub fun FillRect(self, rect: SDL_FRect) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		var r = rect
+		// SAFETY: stack local remains alive and exclusively referenced for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_RenderFillRect(.Some(ptr), .Some(unsafe &r)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderFillRect failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Fills the entire rendering target with the active draw color.
+	pub fun FillFull(self) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_RenderFillRect(.Some(ptr), .None) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderFillRect failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Draws `texture` (or a subregion) into `dstRect` (or the whole target).
+	pub fun DrawTexture(self, texture: Texture, srcRect: ?SDL_FRect, dstRect: ?SDL_FRect) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		let tptr = match texture.RawPtr() {
+			.Some(t) => t
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
+		}
+		var s = IntZeroFRect()
+		var d = IntZeroFRect()
+		let sp: ?*SDL_FRect = match srcRect {
+			.Some(r) => {
+				s = r
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &s)
+			}
+			.None => .None
+		}
+		let dp: ?*SDL_FRect = match dstRect {
+			.Some(r) => {
+				d = r
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &d)
+			}
+			.None => .None
+		}
+		if !self.state.api.SDL_RenderTexture(.Some(ptr), .Some(tptr), sp, dp) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderTexture failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Draws `texture` rotated by `angle` degrees around `center` with optional `flip`.
+	pub fun DrawTextureRotated(
+		self,
+		texture: Texture,
+		srcRect: ?SDL_FRect,
+		dstRect: ?SDL_FRect,
+		angle: F64,
+		center: ?SDL_FPoint,
+		flip: SDL_FlipMode,
+	) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		let tptr = match texture.RawPtr() {
+			.Some(t) => t
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "texture has been destroyed"))
+		}
+		var s = IntZeroFRect()
+		var d = IntZeroFRect()
+		var c = SDL_FPoint{ x: 0.0; y: 0.0 }
+		let sp: ?*SDL_FRect = match srcRect {
+			.Some(r) => {
+				s = r
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &s)
+			}
+			.None => .None
+		}
+		let dp: ?*SDL_FRect = match dstRect {
+			.Some(r) => {
+				d = r
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &d)
+			}
+			.None => .None
+		}
+		let cp: ?*SDL_FPoint = match center {
+			.Some(pt) => {
+				c = pt
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				.Some(unsafe &c)
+			}
+			.None => .None
+		}
+		if !self.state.api.SDL_RenderTextureRotated(.Some(ptr), .Some(tptr), sp, dp, angle, cp, flip) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_RenderTextureRotated failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Sets the clipping rectangle, or disables clipping when `.None`.
+	pub fun SetClipRect(self, rect: ?SDL_Rect) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		let ok = match rect {
+			.Some(r) => {
+				var cr = r
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				self.state.api.SDL_SetRenderClipRect(.Some(ptr), .Some(unsafe &cr))
+			}
+			.None => self.state.api.SDL_SetRenderClipRect(.Some(ptr), .None)
+		}
+		if !ok {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderClipRect failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Gets the active clipping rectangle.
+	pub fun GetClipRect(self) -> SDL_Rect ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		var r = IntRect(0, 0, 0, 0)
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_GetRenderClipRect(.Some(ptr), .Some(unsafe &r)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetRenderClipRect failed"))
+		}
+		.Ok(r)
+	}
+
+	/// Returns `true` if clipping is currently enabled.
+	pub fun IsClipEnabled(self) -> Bool ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		.Ok(self.state.api.SDL_RenderClipEnabled(.Some(ptr)))
+	}
+
+	/// Sets the drawing viewport rectangle, or resets to the whole target when `.None`.
+	pub fun SetViewport(self, rect: ?SDL_Rect) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		let ok = match rect {
+			.Some(r) => {
+				var vr = r
+				// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+				self.state.api.SDL_SetRenderViewport(.Some(ptr), .Some(unsafe &vr))
+			}
+			.None => self.state.api.SDL_SetRenderViewport(.Some(ptr), .None)
+		}
+		if !ok {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderViewport failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Gets the active drawing viewport rectangle.
+	pub fun GetViewport(self) -> SDL_Rect ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		var r = IntRect(0, 0, 0, 0)
+		// SAFETY: stack local remains alive for the duration of this synchronous FFI call.
+		if !self.state.api.SDL_GetRenderViewport(.Some(ptr), .Some(unsafe &r)) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_GetRenderViewport failed"))
+		}
+		.Ok(r)
+	}
+
+	/// Sets the horizontal and vertical drawing scale factors.
+	pub fun SetScale(self, scaleX: F32, scaleY: F32) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_SetRenderScale(.Some(ptr), scaleX, scaleY) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderScale failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Sets the device-independent logical resolution and presentation mode.
+	pub fun SetLogicalPresentation(
+		self,
+		width: I32,
+		height: I32,
+		mode: SDL_RendererLogicalPresentation,
+	) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_SetRenderLogicalPresentation(.Some(ptr), width, height, mode) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderLogicalPresentation failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Configures vertical synchronization (`0` disabled, `1` synced, `-1` adaptive).
+	pub fun SetVSync(self, vsync: I32) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if !self.state.api.SDL_SetRenderVSync(.Some(ptr), vsync) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderVSync failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Sets the current rendering target texture, or resets to the window when `.None`.
+	pub fun SetTarget(self, texture: ?Texture) -> Unit ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		let tptr: ?*SDL_Texture = match texture {
+			.Some(tex) => tex.RawPtr()
+			.None => .None
+		}
+		if !self.state.api.SDL_SetRenderTarget(.Some(ptr), tptr) {
+			return .Err(SdlError.FromApi(self.state.api, "SDL_SetRenderTarget failed"))
+		}
+		.Ok(.())
+	}
+
+	/// Creates a texture for this renderer.
+	pub fun CreateTexture(
+		self,
+		format: SDL_PixelFormat,
+		access: SDL_TextureAccess,
+		width: I32,
+		height: I32,
+	) -> Texture ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		if width <= 0 || height <= 0 {
+			return .Err(SdlError.New(ERR_INVALID_ARGUMENT, "texture dimensions must be positive"))
+		}
+		match self.state.api.SDL_CreateTexture(.Some(ptr), format, access, width, height) {
+			.Some(t) => .Ok(NewTextureFromRaw(self.state.api, t))
+			.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateTexture failed"))
+		}
+	}
+
+	/// Creates a texture populated from an existing software `Surface`.
+	pub fun CreateTextureFromSurface(self, surface: Surface) -> Texture ! SdlError {
+		let ptr = try RequireRendererPtr(self)
+		let sptr = match surface.RawPtr() {
+			.Some(s) => s
+			.None => return .Err(SdlError.New(ERR_INVALID_HANDLE, "surface has been destroyed"))
+		}
+		match self.state.api.SDL_CreateTextureFromSurface(.Some(ptr), .Some(sptr)) {
+			.Some(t) => .Ok(NewTextureFromRaw(self.state.api, t))
+			.None => .Err(SdlError.FromApi(self.state.api, "SDL_CreateTextureFromSurface failed"))
+		}
+	}
+}

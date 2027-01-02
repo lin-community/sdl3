@@ -8,14 +8,14 @@
 
 ## 环境要求
 
-- **Lin**：`>= 0.22.0`
-- **依赖**：`"lin-community/dynload" = ">=0.1.5"`
+- **Lin**：`>= 0.22.0`（已在 Lin `0.22.0` 验证）
+- **依赖**：`"lin-community/dynload" = ">=0.1.7"`
 
 ## 安装
 
 ```toml
 [dependencies]
-"lin-community/sdl3" = "0.1.3"
+"lin-community/sdl3" = "0.1.6"
 ```
 
 ## 功能特性
@@ -96,13 +96,13 @@ fun main() -> Unit ! sdl3.SdlError {
 
 ## 性能基准
 
-参考中位数（`aarch64-macos`）：
+`sdl3` `0.1.6` / Lin `0.22.0` 实测中位数（`aarch64-macos`，`lin bench --opt speed --time 100ms --samples 3`）：
 
-| 基准项 | 中位数 |
-| :--- | :---: |
-| `BenchCandidateLibraryPaths` | `773.5 ns` |
-| `BenchEncodeDecodeVersion` | `10.6 ns` |
-| `BenchColorAndRect` | `8.4 ns` |
+| 基准项 | 中位数 | B/op | allocs/op |
+| :--- | :---: | :---: | :---: |
+| `BenchCandidateLibraryPaths` | `713.3 ns` | `225 B` | `4` |
+| `BenchEncodeDecodeVersion` | `9.8 ns` | `0 B` | `0` |
+| `BenchColorAndRect` | `9.3 ns` | `0 B` | `0` |
 
 ## 开发与测试
 
@@ -110,8 +110,11 @@ fun main() -> Unit ! sdl3.SdlError {
 
 ```bash
 lin fmt --check .
-lin check --deny-warnings .
+lin check --deny-warnings --include-tests .
 lin test --no-cache -v .
+lin test --no-cache --opt speed .
+lin test --no-cache --race .
+lin test --no-cache --ubsan .
 ```
 
 ## 许可证
